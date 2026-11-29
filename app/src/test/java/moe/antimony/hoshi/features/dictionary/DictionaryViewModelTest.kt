@@ -18,6 +18,7 @@ import moe.antimony.hoshi.dictionary.DictionaryIndex
 import moe.antimony.hoshi.dictionary.DictionaryInfo
 import moe.antimony.hoshi.dictionary.DictionaryCategory
 import moe.antimony.hoshi.dictionary.DictionaryRename
+import moe.antimony.hoshi.dictionary.DictionaryScheme
 import moe.antimony.hoshi.dictionary.RecommendedDictionary
 import moe.antimony.hoshi.dictionary.DictionaryType
 import moe.antimony.hoshi.dictionary.DictionaryUpdateCandidate
@@ -979,12 +980,18 @@ private class FakeDictionaryRepository(
     val importedRecommendedDictionaries = mutableListOf<RecommendedDictionary>()
     val recommendedProgressMessages = mutableListOf<String?>()
     var savedSettings: DictionarySettings? = null
+    var schemes = listOf(DictionaryScheme(id = "default", name = "Default"))
+    var activeSchemeId = "default"
 
     override suspend fun loadDictionaries(): Map<DictionaryType, List<DictionaryInfo>> {
         loadDictionariesCount += 1
         onLoadDictionaries?.invoke()
         return dictionaries
     }
+
+    override suspend fun loadDictionarySchemes(): List<DictionaryScheme> = schemes
+
+    override suspend fun activeDictionarySchemeId(): String = activeSchemeId
 
     override suspend fun importDictionaries(
         items: List<DictionaryImportItem>,
@@ -1079,6 +1086,31 @@ private class FakeDictionaryRepository(
     override suspend fun moveDictionary(type: DictionaryType, fromIndex: Int, toIndex: Int): Boolean {
         moveCalls += type to (fromIndex to toIndex)
         onMove?.invoke()
+        publishCompletedChange()
+        return true
+    }
+
+    override suspend fun createDictionaryScheme(name: String): Boolean {
+        schemes = schemes + DictionaryScheme(id = name, name = name)
+        publishCompletedChange()
+        return true
+    }
+
+    override suspend fun renameDictionaryScheme(id: String, name: String): Boolean {
+        schemes = schemes.map { if (it.id == id) it.copy(name = name) else it }
+        publishCompletedChange()
+        return true
+    }
+
+    override suspend fun deleteDictionaryScheme(id: String): Boolean {
+        schemes = schemes.filterNot { it.id == id }
+        if (activeSchemeId == id) activeSchemeId = schemes.first().id
+        publishCompletedChange()
+        return true
+    }
+
+    override suspend fun activateDictionaryScheme(id: String): Boolean {
+        activeSchemeId = id
         publishCompletedChange()
         return true
     }

@@ -806,6 +806,56 @@ class DictionaryRepositoryTest {
     }
 
     @Test
+    fun importingDictionaryEnablesItOnlyInTheActiveDictionaryScheme() = kotlinx.coroutines.runBlocking {
+        val filesDir = temporaryFolder.newFolder("scheme-import-files")
+        val profiles = ProfileRepository(filesDir)
+        val storage = DictionaryStorageDataSource(filesDir, profileRepository = profiles)
+        val bridge = ImportingDictionaryNativeBridge()
+        val repository = DictionaryRepository(
+            filesDir,
+            storage,
+            DictionaryImportDataSource(bridge),
+            DictionaryLookupQueryService(bridge),
+            profileRepository = profiles,
+        )
+        writeDictionary(storage.typeDirectory(DictionaryType.Term), "First", "First")
+        storage.saveConfigFromStorage()
+
+        val alternate = repository.createDictionaryScheme("Alternate")
+        repository.activateDictionaryScheme(alternate.id)
+        repository.setDictionaryEnabled(DictionaryType.Term, "First", enabled = false)
+        repository.activateDictionaryScheme("default")
+
+        repository.importDictionary(
+            input = ByteArrayInputStream(dictionaryArchive(DictionaryIndex("New", 3, "rev"))),
+        )
+
+        assertEquals(
+            listOf("First", "New"),
+            repository.loadDictionaries(DictionaryType.Term).map { it.index.title },
+        )
+        assertEquals(
+            listOf(true, true),
+            repository.loadDictionaries(DictionaryType.Term).map { it.isEnabled },
+        )
+
+        repository.activateDictionaryScheme(alternate.id)
+
+        assertEquals(
+            listOf("First", "New"),
+            repository.loadDictionaries(DictionaryType.Term).map { it.index.title },
+        )
+        assertEquals(
+            listOf(false, false),
+            repository.loadDictionaries(DictionaryType.Term).map { it.isEnabled },
+        )
+        assertEquals(
+            listOf(0, 1),
+            repository.loadDictionaries(DictionaryType.Term).map { it.order },
+        )
+    }
+
+    @Test
     fun recommendedDictionariesKeepJapaneseListAndAddEnglishWtyList() {
         assertEquals(
             listOf("jmdict", "jmnedict", "jiten", "jitendex"),

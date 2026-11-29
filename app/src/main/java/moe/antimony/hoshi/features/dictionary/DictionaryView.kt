@@ -14,6 +14,8 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.gestures.AnchoredDraggableDefaults
 import androidx.compose.foundation.gestures.AnchoredDraggableState
 import androidx.compose.foundation.gestures.DraggableAnchors
@@ -59,6 +61,9 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
@@ -72,6 +77,7 @@ import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.DataObject
 import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Remove
 import androidx.compose.material.icons.rounded.TextFields
 import androidx.compose.runtime.Composable
@@ -94,6 +100,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.IntOffset
@@ -109,6 +116,7 @@ import moe.antimony.hoshi.LocalHoshiUiDependencies
 import moe.antimony.hoshi.R
 import moe.antimony.hoshi.content.ContentLanguageProfile
 import moe.antimony.hoshi.dictionary.DictionaryInfo
+import moe.antimony.hoshi.dictionary.DictionaryScheme
 import moe.antimony.hoshi.dictionary.DictionaryType
 import moe.antimony.hoshi.dictionary.recommendedDictionariesForLanguage
 import moe.antimony.hoshi.features.settings.SettingsDetailScaffold
@@ -333,6 +341,7 @@ fun DictionaryView(
             state = uiState.settingsPageState,
             title = stringResource(when (destination) {
                 DictionaryDestination.Settings -> R.string.settings_title
+                DictionaryDestination.Schemes -> R.string.dictionary_schemes_title
                 DictionaryDestination.CustomCss -> R.string.dictionary_custom_css
                 null -> R.string.settings_dictionaries
             }),
@@ -364,6 +373,20 @@ fun DictionaryView(
                 termDictionaries = uiState.dictionaries[DictionaryType.Term].orEmpty(),
                 fontManager = appContainer.readerFontManager,
                 onSettingsChange = dictionaryViewModel::updateSettings,
+                onClose = { destination = null },
+                modifier = modifier,
+            )
+            return
+        }
+        DictionaryDestination.Schemes -> {
+            DictionarySchemesView(
+                schemes = uiState.schemes,
+                activeSchemeId = uiState.activeSchemeId,
+                enabled = !isBusy,
+                onActivate = dictionaryViewModel::activateDictionaryScheme,
+                onCreate = dictionaryViewModel::createDictionaryScheme,
+                onRename = dictionaryViewModel::renameDictionaryScheme,
+                onDelete = dictionaryViewModel::deleteDictionaryScheme,
                 onClose = { destination = null },
                 modifier = modifier,
             )
@@ -626,6 +649,32 @@ fun DictionaryView(
                             }
                         }
                         Spacer(modifier = Modifier.height(18.dp))
+                        Surface(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(24.dp),
+                            color = hoshiSurfaces.group,
+                            border = hoshiContainerBorder(),
+                            tonalElevation = 0.dp,
+                        ) {
+                            ListItem(
+                                colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                                headlineContent = { Text(stringResource(R.string.dictionary_schemes_title)) },
+                                supportingContent = {
+                                    Text(uiState.activeScheme?.name ?: stringResource(R.string.dictionary_scheme_default))
+                                },
+                                trailingContent = {
+                                    Icon(
+                                        imageVector = Icons.Rounded.ChevronRight,
+                                        contentDescription = null,
+                                        tint = colorScheme.onSurfaceVariant,
+                                    )
+                                },
+                                modifier = Modifier.clickable(enabled = !isBusy) {
+                                    destination = DictionaryDestination.Schemes
+                                },
+                            )
+                        }
+                        Spacer(modifier = Modifier.height(18.dp))
                         SingleChoiceSegmentedButtonRow(
                             modifier = Modifier.fillMaxWidth(),
                         ) {
@@ -857,6 +906,7 @@ fun DictionaryView(
 }
 
 private enum class DictionaryDestination {
+    Schemes,
     Settings,
     CustomCss,
 }
@@ -1080,6 +1130,181 @@ private fun GroupDivider() {
     HorizontalDivider(
         modifier = Modifier.padding(horizontal = 16.dp),
         color = MaterialTheme.colorScheme.outlineVariant,
+    )
+}
+
+@Composable
+private fun DictionarySchemesView(
+    schemes: List<DictionaryScheme>,
+    activeSchemeId: String?,
+    enabled: Boolean,
+    onActivate: (String) -> Unit,
+    onCreate: (String) -> Unit,
+    onRename: (String, String) -> Unit,
+    onDelete: (String) -> Unit,
+    onClose: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    var creating by remember { mutableStateOf(false) }
+    var editing by remember { mutableStateOf<DictionaryScheme?>(null) }
+    var deleting by remember { mutableStateOf<DictionaryScheme?>(null) }
+    val colorScheme = MaterialTheme.colorScheme
+
+    SettingsDetailScaffold(
+        state = SettingsLoadState.Loaded(schemes),
+        title = stringResource(R.string.dictionary_schemes_title),
+        onClose = onClose,
+        modifier = modifier.fillMaxSize(),
+        containerColor = hoshiSurfaces.page,
+        contentColor = colorScheme.onBackground,
+    ) { innerPadding, loadedSchemes ->
+        LazyColumn(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(innerPadding)
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+        ) {
+            item {
+                OutlinedButton(
+                    onClick = { creating = true },
+                    enabled = enabled,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Icon(Icons.Rounded.Add, contentDescription = null)
+                    Spacer(Modifier.width(8.dp))
+                    Text(stringResource(R.string.dictionary_scheme_create))
+                }
+                Spacer(Modifier.height(18.dp))
+            }
+            item {
+                Column(modifier = Modifier.selectableGroup()) {
+                    loadedSchemes.forEachIndexed { index, scheme ->
+                        ListItem(
+                            colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                            headlineContent = { Text(scheme.name) },
+                            leadingContent = {
+                                RadioButton(
+                                    selected = scheme.id == activeSchemeId,
+                                    onClick = null,
+                                )
+                            },
+                            trailingContent = {
+                                Row {
+                                    IconButton(
+                                        onClick = { editing = scheme },
+                                        enabled = enabled,
+                                    ) {
+                                        Icon(
+                                            Icons.Rounded.Edit,
+                                            contentDescription = stringResource(R.string.action_rename),
+                                        )
+                                    }
+                                    IconButton(
+                                        onClick = { deleting = scheme },
+                                        enabled = enabled && loadedSchemes.size > 1,
+                                    ) {
+                                        Icon(
+                                            Icons.Rounded.Delete,
+                                            contentDescription = stringResource(R.string.action_delete),
+                                        )
+                                    }
+                                }
+                            },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .selectable(
+                                    selected = scheme.id == activeSchemeId,
+                                    onClick = { if (enabled) onActivate(scheme.id) },
+                                    role = Role.RadioButton,
+                                ),
+                        )
+                        if (index != loadedSchemes.lastIndex) GroupDivider()
+                    }
+                }
+            }
+        }
+    }
+
+    if (creating) {
+        DictionarySchemeEditDialog(
+            title = stringResource(R.string.dictionary_scheme_create),
+            initialName = "",
+            onDismiss = { creating = false },
+            onConfirm = { name ->
+                onCreate(name)
+                creating = false
+            },
+        )
+    }
+    editing?.let { scheme ->
+        DictionarySchemeEditDialog(
+            title = stringResource(R.string.dictionary_scheme_rename),
+            initialName = scheme.name,
+            onDismiss = { editing = null },
+            onConfirm = { name ->
+                onRename(scheme.id, name)
+                editing = null
+            },
+        )
+    }
+    deleting?.let { scheme ->
+        AlertDialog(
+            onDismissRequest = { deleting = null },
+            title = { Text(stringResource(R.string.dictionary_scheme_delete_title_format, scheme.name)) },
+            text = { Text(scheme.name) },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        onDelete(scheme.id)
+                        deleting = null
+                    },
+                ) {
+                    Text(stringResource(R.string.action_delete))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { deleting = null }) {
+                    Text(stringResource(R.string.action_cancel))
+                }
+            },
+        )
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun DictionarySchemeEditDialog(
+    title: String,
+    initialName: String,
+    onDismiss: () -> Unit,
+    onConfirm: (String) -> Unit,
+) {
+    var name by remember(initialName) { mutableStateOf(initialName) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(title) },
+        text = {
+            OutlinedTextField(
+                value = name,
+                onValueChange = { name = it },
+                label = { Text(stringResource(R.string.dictionary_scheme_name)) },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        },
+        confirmButton = {
+            TextButton(
+                onClick = { onConfirm(name.trim()) },
+                enabled = name.trim().isNotEmpty(),
+            ) {
+                Text(stringResource(R.string.action_save))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text(stringResource(R.string.action_cancel))
+            }
+        },
     )
 }
 

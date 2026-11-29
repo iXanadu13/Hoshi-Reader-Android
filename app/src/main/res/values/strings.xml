@@ -248,6 +248,13 @@
     <string name="dictionary_stroke_order_font_downloading">Downloading and importing the stroke order font…</string>
     <string name="dictionary_stroke_order_font_download_failed">Couldn’t download and import the stroke order font. Check your connection and try again.</string>
     <string name="dictionary_supported_archive_types">Yomitan term, frequency, pitch, and Kanji dictionaries (.zip) are supported</string>
+    <string name="dictionary_schemes_title">Dictionary Schemes</string>
+    <string name="dictionary_scheme_default">Default</string>
+    <string name="dictionary_scheme_create">Create Scheme</string>
+    <string name="dictionary_scheme_rename">Rename Scheme</string>
+    <string name="dictionary_scheme_name">Scheme name</string>
+    <string name="dictionary_scheme_delete_title_format">Delete dictionary scheme "%1$s"?</string>
+    <string name="dictionary_scheme_update_failed">Could not update dictionary scheme.</string>
     <string name="dictionary_default_tab">Default to Dictionary Tab</string>
     <string name="dictionary_empty_type_format">No %1$s Dictionaries</string>
     <string name="dictionary_updates_section" comment="Dictionary settings section label for installed dictionary update controls; intentionally matches the About update section label.">Updates</string>

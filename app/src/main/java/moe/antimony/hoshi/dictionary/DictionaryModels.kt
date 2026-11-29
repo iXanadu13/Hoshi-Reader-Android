@@ -39,6 +39,11 @@ data class DictionaryInfo(
     val category: DictionaryCategory = DictionaryCategory.None,
 )
 
+data class DictionaryScheme(
+    val id: String,
+    val name: String,
+)
+
 data class DictionaryUpdateCandidate(
     val dictionary: DictionaryInfo,
     val type: DictionaryType,

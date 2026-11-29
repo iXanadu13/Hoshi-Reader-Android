@@ -272,9 +272,11 @@ Validation guidance and failure injection methods are in
   at the sync boundary. JSON uses Kotlin Serialization or Moshi. Compatibility
   migrations protect released user data; unreleased features use current formats
   and interactions.
-- Dictionaries are global under `Dictionaries/`; profile config/settings live
-  under `Profiles/<profileId>/`. Enabled dictionary membership is independent
-  of Anki categories: `exclude` removes aggregate Anki definitions, not lookup.
+- Dictionaries are global under `Dictionaries/`; profile config/settings and
+  dictionary schemes live under `Profiles/<profileId>/`. The legacy
+  `dictionary_config.json` remains the active-scheme compatibility mirror.
+  Enabled dictionary membership is independent of Anki categories: `exclude`
+  removes aggregate Anki definitions, not lookup.
   Manual ZIP imports replace the installed directory matching the detected type
   and title in place, retaining its directory name for profile bindings.
 - `DictionaryLookupQueryService` atomically replaces the active native session.

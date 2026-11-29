@@ -28,6 +28,7 @@ import moe.antimony.hoshi.R
 import moe.antimony.hoshi.dictionary.DictionaryInfo
 import moe.antimony.hoshi.dictionary.DictionaryCategory
 import moe.antimony.hoshi.dictionary.DictionaryRepository
+import moe.antimony.hoshi.dictionary.DictionaryScheme
 import moe.antimony.hoshi.dictionary.DictionaryType
 import moe.antimony.hoshi.dictionary.DictionaryUpdateCandidate
 import moe.antimony.hoshi.dictionary.DictionaryUpdateProgress
@@ -44,6 +45,8 @@ import moe.antimony.hoshi.ui.withErrorDetails
 
 internal interface DictionaryViewModelRepository {
     suspend fun loadDictionaries(): Map<DictionaryType, List<DictionaryInfo>>
+    suspend fun loadDictionarySchemes(): List<DictionaryScheme>
+    suspend fun activeDictionarySchemeId(): String
     suspend fun updatableDictionaries(): List<DictionaryUpdateCandidate>
     suspend fun importDictionaries(
         items: List<DictionaryImportItem>,
@@ -60,6 +63,10 @@ internal interface DictionaryViewModelRepository {
     suspend fun setDictionaryCategory(fileName: String, category: DictionaryCategory): Boolean
     suspend fun deleteDictionary(type: DictionaryType, fileName: String, title: String): Boolean
     suspend fun moveDictionary(type: DictionaryType, fromIndex: Int, toIndex: Int): Boolean
+    suspend fun createDictionaryScheme(name: String): Boolean
+    suspend fun renameDictionaryScheme(id: String, name: String): Boolean
+    suspend fun deleteDictionaryScheme(id: String): Boolean
+    suspend fun activateDictionaryScheme(id: String): Boolean
     suspend fun rebuildLookupQuery()
     val settings: Flow<DictionarySettings>
     val profileIds: Flow<String> get() = flowOf("default")
@@ -95,6 +102,12 @@ internal class AndroidDictionaryViewModelRepository @Inject constructor(
         DictionaryType.entries.associateWith { type ->
             dictionaryRepository.loadDictionaries(type)
         }
+
+    override suspend fun loadDictionarySchemes(): List<DictionaryScheme> =
+        dictionaryRepository.dictionarySchemes()
+
+    override suspend fun activeDictionarySchemeId(): String =
+        dictionaryRepository.activeDictionarySchemeId()
 
     override suspend fun importDictionaries(
         items: List<DictionaryImportItem>,
@@ -177,6 +190,34 @@ internal class AndroidDictionaryViewModelRepository @Inject constructor(
             true
         } ?: false
 
+    override suspend fun createDictionaryScheme(name: String): Boolean =
+        mutationCoordinator.runExclusive(DictionaryMutationOperation.Edit) {
+            dictionaryRepository.createDictionaryScheme(name)
+            markDictionariesChanged()
+            true
+        } ?: false
+
+    override suspend fun renameDictionaryScheme(id: String, name: String): Boolean =
+        mutationCoordinator.runExclusive(DictionaryMutationOperation.Edit) {
+            dictionaryRepository.renameDictionaryScheme(id, name)
+            markDictionariesChanged()
+            true
+        } ?: false
+
+    override suspend fun deleteDictionaryScheme(id: String): Boolean =
+        mutationCoordinator.runExclusive(DictionaryMutationOperation.Edit) {
+            if (!dictionaryRepository.deleteDictionaryScheme(id)) return@runExclusive false
+            markDictionariesChanged()
+            true
+        } ?: false
+
+    override suspend fun activateDictionaryScheme(id: String): Boolean =
+        mutationCoordinator.runExclusive(DictionaryMutationOperation.Edit) {
+            if (!dictionaryRepository.activateDictionaryScheme(id)) return@runExclusive false
+            markDictionariesChanged()
+            true
+        } ?: false
+
     override suspend fun rebuildLookupQuery() {
         dictionaryRepository.rebuildLookupQuery()
     }
@@ -253,6 +294,8 @@ internal class DictionaryViewModel : ViewModel {
                         settingsLoadState = SettingsLoadState.Loading,
                         dictionariesLoadState = if (changedProfile) SettingsLoadState.Loading else it.dictionariesLoadState,
                         dictionaries = if (changedProfile) emptyMap() else it.dictionaries,
+                        schemes = if (changedProfile) emptyList() else it.schemes,
+                        activeSchemeId = if (changedProfile) null else it.activeSchemeId,
                     )
                 }
                 if (changedProfile) reload()
@@ -577,6 +620,38 @@ internal class DictionaryViewModel : ViewModel {
         }
     }
 
+    fun createDictionaryScheme(name: String) {
+        runSchemeMutation { repository.createDictionaryScheme(name) }
+    }
+
+    fun renameDictionaryScheme(id: String, name: String) {
+        runSchemeMutation { repository.renameDictionaryScheme(id, name) }
+    }
+
+    fun deleteDictionaryScheme(id: String) {
+        runSchemeMutation { repository.deleteDictionaryScheme(id) }
+    }
+
+    fun activateDictionaryScheme(id: String) {
+        runSchemeMutation { repository.activateDictionaryScheme(id) }
+    }
+
+    private fun runSchemeMutation(operation: suspend () -> Boolean) {
+        scope.launch {
+            try {
+                withContext(ioDispatcher) { operation() }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                _uiState.update {
+                    it.copy(
+                        errorMessage = UiText.Resource(R.string.dictionary_scheme_update_failed).withErrorDetails(error),
+                    )
+                }
+            }
+        }
+    }
+
     fun updateSettings(transform: (DictionarySettings) -> DictionarySettings) {
         val next = transform(_uiState.value.settings).normalized()
         _uiState.update { it.copy(settings = next) }
@@ -596,18 +671,27 @@ internal class DictionaryViewModel : ViewModel {
 
     private suspend fun reloadDictionaryLists(clearError: Boolean) {
         val generation = profileGeneration
-        val (dictionaries, updatableDictionaries, strokeOrderFontInstalled) = withContext(ioDispatcher) {
-            Triple(
-                repository.loadDictionaries(),
-                repository.updatableDictionaries(),
-                repository.isStrokeOrderFontInstalled(),
+        val snapshot = withContext(ioDispatcher) {
+            DictionaryListSnapshot(
+                dictionaries = repository.loadDictionaries(),
+                schemes = repository.loadDictionarySchemes(),
+                activeSchemeId = repository.activeDictionarySchemeId(),
+                updatableDictionaries = repository.updatableDictionaries(),
+                strokeOrderFontInstalled = repository.isStrokeOrderFontInstalled(),
             )
         }
+        val dictionaries = snapshot.dictionaries
+        val schemes = snapshot.schemes
+        val activeSchemeId = snapshot.activeSchemeId
+        val updatableDictionaries = snapshot.updatableDictionaries
+        val strokeOrderFontInstalled = snapshot.strokeOrderFontInstalled
         if (generation != profileGeneration) return
         _uiState.update { state ->
             state.copy(
                 dictionariesLoadState = SettingsLoadState.Loaded(dictionaries),
                 dictionaries = dictionaries,
+                schemes = schemes,
+                activeSchemeId = activeSchemeId,
                 updatableDictionaries = updatableDictionaries,
                 strokeOrderFontInstalled = strokeOrderFontInstalled,
                 errorMessage = if (clearError) null else state.errorMessage,
@@ -616,6 +700,14 @@ internal class DictionaryViewModel : ViewModel {
     }
 
 }
+
+private data class DictionaryListSnapshot(
+    val dictionaries: Map<DictionaryType, List<DictionaryInfo>>,
+    val schemes: List<DictionaryScheme>,
+    val activeSchemeId: String,
+    val updatableDictionaries: List<DictionaryUpdateCandidate>,
+    val strokeOrderFontInstalled: Boolean,
+)
 
 private fun DictionaryUpdateProgress.message(): UiText =
     when (stage) {

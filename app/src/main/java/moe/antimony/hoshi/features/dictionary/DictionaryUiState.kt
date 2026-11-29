@@ -1,6 +1,7 @@
 package moe.antimony.hoshi.features.dictionary
 
 import moe.antimony.hoshi.dictionary.DictionaryInfo
+import moe.antimony.hoshi.dictionary.DictionaryScheme
 import moe.antimony.hoshi.dictionary.DictionaryType
 import moe.antimony.hoshi.dictionary.DictionaryUpdateCandidate
 import moe.antimony.hoshi.ui.UiText
@@ -13,6 +14,8 @@ internal data class DictionaryUiState(
     val dictionariesLoadState: SettingsLoadState<Map<DictionaryType, List<DictionaryInfo>>> = SettingsLoadState.Loading,
     val selectedType: DictionaryType = DictionaryType.Term,
     val dictionaries: Map<DictionaryType, List<DictionaryInfo>> = emptyMap(),
+    val schemes: List<DictionaryScheme> = emptyList(),
+    val activeSchemeId: String? = null,
     val updatableDictionaries: List<DictionaryUpdateCandidate> = emptyList(),
     val settings: DictionarySettings = DictionarySettings(),
     val mutationOperation: DictionaryMutationOperation? = null,
@@ -39,6 +42,9 @@ internal data class DictionaryUiState(
 
     val currentDictionaries: List<DictionaryInfo>
         get() = dictionaries[selectedType].orEmpty()
+
+    val activeScheme: DictionaryScheme?
+        get() = schemes.firstOrNull { it.id == activeSchemeId }
 
     val showStrokeOrderFontDownload: Boolean
         get() = dictionaries[DictionaryType.Kanji].orEmpty().isNotEmpty()

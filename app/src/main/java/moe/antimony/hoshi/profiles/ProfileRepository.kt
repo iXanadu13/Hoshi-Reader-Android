@@ -150,6 +150,9 @@ class ProfileRepository internal constructor(
     fun dictionarySettingsFile(profileId: String = currentEffectiveProfileId): File =
         profileDataFile(profileId, DictionarySettingsFileName)
 
+    fun dictionarySchemesFile(profileId: String = currentEffectiveProfileId): File =
+        profileDataFile(profileId, DictionarySchemesFileName)
+
     fun ankiConfigFile(profileId: String = currentEffectiveProfileId): File =
         profileDataFile(profileId, AnkiConfigFileName)
 
@@ -391,17 +394,20 @@ class ProfileRepository internal constructor(
         private const val LegacyDictionaryConfigFileName = "config.json"
         private const val DictionaryConfigFileName = "dictionary_config.json"
         private const val DictionarySettingsFileName = "dictionary_settings.json"
+        private const val DictionarySchemesFileName = "dictionary_schemes.json"
         private const val AnkiConfigFileName = "anki_config.json"
         private const val ReaderSettingsFileName = "reader_settings.json"
         private val ProfileOwnedFileNames = listOf(
             DictionaryConfigFileName,
             DictionarySettingsFileName,
+            DictionarySchemesFileName,
             AnkiConfigFileName,
             ReaderSettingsFileName,
         )
         private val DictionaryBackupProfileFileNames = listOf(
             DictionaryConfigFileName,
             DictionarySettingsFileName,
+            DictionarySchemesFileName,
         )
 
         internal fun defaultJson(): Json = Json {

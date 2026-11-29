@@ -53,6 +53,29 @@ internal class DictionaryRepository @Inject constructor(
     fun updatableDictionaries(): List<DictionaryUpdateCandidate> =
         storage.updatableDictionaries()
 
+    fun dictionarySchemes(): List<DictionaryScheme> = storage.loadSchemes()
+
+    fun activeDictionarySchemeId(): String = storage.activeSchemeId()
+
+    fun createDictionaryScheme(name: String): DictionaryScheme = storage.createScheme(name)
+
+    fun renameDictionaryScheme(id: String, name: String): Boolean = storage.renameScheme(id, name)
+
+    fun deleteDictionaryScheme(id: String): Boolean {
+        val activeSchemeId = storage.activeSchemeId()
+        val changed = storage.deleteScheme(id)
+        if (changed && activeSchemeId != storage.activeSchemeId()) {
+            rebuildLookupQuery()
+        }
+        return changed
+    }
+
+    fun activateDictionaryScheme(id: String): Boolean {
+        val changed = storage.activateScheme(id)
+        if (changed) rebuildLookupQuery()
+        return changed
+    }
+
     fun importDictionary(
         contentResolver: ContentResolver,
         uri: Uri,

@@ -3,7 +3,9 @@ package moe.antimony.hoshi.dictionary
 import java.io.File
 import java.nio.file.Files
 import java.nio.file.LinkOption
+import java.util.UUID
 import javax.inject.Inject
+import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import moe.antimony.hoshi.di.FilesDir
 import moe.antimony.hoshi.profiles.ProfileRepository
@@ -27,15 +29,64 @@ internal class DictionaryStorageDataSource(
     fun loadDictionaries(type: DictionaryType): List<DictionaryInfo> {
         return loadDictionaries(
             type = type,
-            configFile = configFile,
+            config = activeSchemeConfig(),
             unconfiguredDictionariesEnabled = true,
         )
     }
 
     fun currentConfig(): DictionaryConfig = currentConfig(
-        configFile = configFile,
+        config = activeSchemeConfig(),
         unconfiguredDictionariesEnabled = true,
     )
+
+    fun loadSchemes(): List<DictionaryScheme> = loadSchemeStore().schemes.map { it.toDictionaryScheme() }
+
+    fun activeSchemeId(): String = loadSchemeStore().activeSchemeId
+
+    fun createScheme(name: String): DictionaryScheme {
+        val trimmedName = name.trim()
+        require(trimmedName.isNotEmpty()) { "Dictionary scheme name must not be blank." }
+        val store = loadSchemeStore()
+        val scheme = StoredDictionaryScheme(
+            id = UUID.randomUUID().toString(),
+            name = trimmedName,
+            config = currentConfig(),
+        )
+        saveSchemeStore(store.copy(schemes = store.schemes + scheme))
+        return scheme.toDictionaryScheme()
+    }
+
+    fun renameScheme(id: String, name: String): Boolean {
+        val trimmedName = name.trim()
+        require(trimmedName.isNotEmpty()) { "Dictionary scheme name must not be blank." }
+        val store = loadSchemeStore()
+        if (store.schemes.none { it.id == id }) return false
+        saveSchemeStore(
+            store.copy(
+                schemes = store.schemes.map { scheme ->
+                    if (scheme.id == id) scheme.copy(name = trimmedName) else scheme
+                },
+            ),
+        )
+        return true
+    }
+
+    fun deleteScheme(id: String): Boolean {
+        val store = loadSchemeStore()
+        if (store.schemes.size <= 1 || store.schemes.none { it.id == id }) return false
+        val schemes = store.schemes.filterNot { it.id == id }
+        val activeSchemeId = store.activeSchemeId.takeIf { it != id } ?: schemes.first().id
+        saveSchemeStore(store.copy(activeSchemeId = activeSchemeId, schemes = schemes))
+        return true
+    }
+
+    fun activateScheme(id: String): Boolean {
+        val store = loadSchemeStore()
+        if (store.activeSchemeId == id) return false
+        require(store.schemes.any { it.id == id }) { "Unknown dictionary scheme: $id" }
+        saveSchemeStore(store.copy(activeSchemeId = id))
+        return true
+    }
 
     fun updatableDictionaries(): List<DictionaryUpdateCandidate> =
         DictionaryType.entries.flatMap { type ->
@@ -126,11 +177,12 @@ internal class DictionaryStorageDataSource(
         }
 
         profiles.forEach { profile ->
-            val file = configFile(profile.id)
-            val current = loadConfig(file)
-            val updated = current.withUpdatedDictionaryReplacement(type, oldFileName, replacementFileName)
-            if (updated != current) {
-                saveConfig(updated, file)
+            val store = loadSchemeStore(profile.id)
+            val updatedSchemes = store.schemes.map { scheme ->
+                scheme.copy(config = scheme.config.withUpdatedDictionaryReplacement(type, oldFileName, replacementFileName))
+            }
+            if (updatedSchemes != store.schemes) {
+                saveSchemeStore(store.copy(schemes = updatedSchemes), profile.id)
             }
         }
     }
@@ -144,17 +196,29 @@ internal class DictionaryStorageDataSource(
 
         val activeProfileId = profileRepository.currentEffectiveProfileId
         profiles.forEach { profile ->
-            val file = configFile(profile.id)
-            val config = currentConfig(
-                configFile = file,
-                unconfiguredDictionariesEnabled = profile.id == activeProfileId,
-            )
-            saveConfig(config, file)
+            val store = loadSchemeStore(profile.id)
+            val updatedSchemes = store.schemes.map { scheme ->
+                scheme.copy(
+                    config = currentConfig(
+                        config = scheme.config,
+                        unconfiguredDictionariesEnabled = profile.id == activeProfileId &&
+                            scheme.id == store.activeSchemeId,
+                    ),
+                )
+            }
+            saveSchemeStore(store.copy(schemes = updatedSchemes), profile.id)
         }
     }
 
     fun saveConfig(config: DictionaryConfig) {
-        saveConfig(config, configFile)
+        val store = loadSchemeStore()
+        saveSchemeStore(
+            store.copy(
+                schemes = store.schemes.map { scheme ->
+                    if (scheme.id == store.activeSchemeId) scheme.copy(config = config) else scheme
+                },
+            ),
+        )
     }
 
     private fun saveConfig(config: DictionaryConfig, file: File) {
@@ -190,7 +254,7 @@ internal class DictionaryStorageDataSource(
     }
 
     fun enabledDictionaryPaths(profileId: String): Map<DictionaryType, List<File>> {
-        val config = loadConfig(configFile(profileId))
+        val config = activeSchemeConfig(profileId)
         return DictionaryType.entries.associateWith { type ->
             DictionaryManager.collectDictionaries(storedDictionaries(type), config.entriesForType(type))
                 .filter { it.isEnabled }
@@ -218,39 +282,39 @@ internal class DictionaryStorageDataSource(
     }
 
     private fun currentConfig(
-        configFile: File,
+        config: DictionaryConfig,
         unconfiguredDictionariesEnabled: Boolean,
     ): DictionaryConfig = DictionaryConfig(
         termDictionaries = configEntries(
             type = DictionaryType.Term,
-            configFile = configFile,
+            config = config,
             unconfiguredDictionariesEnabled = unconfiguredDictionariesEnabled,
         ),
         frequencyDictionaries = configEntries(
             type = DictionaryType.Frequency,
-            configFile = configFile,
+            config = config,
             unconfiguredDictionariesEnabled = unconfiguredDictionariesEnabled,
         ),
         pitchDictionaries = configEntries(
             type = DictionaryType.Pitch,
-            configFile = configFile,
+            config = config,
             unconfiguredDictionariesEnabled = unconfiguredDictionariesEnabled,
         ),
         kanjiDictionaries = configEntries(
             type = DictionaryType.Kanji,
-            configFile = configFile,
+            config = config,
             unconfiguredDictionariesEnabled = unconfiguredDictionariesEnabled,
         ),
     )
 
     private fun configEntries(
         type: DictionaryType,
-        configFile: File,
+        config: DictionaryConfig,
         unconfiguredDictionariesEnabled: Boolean,
     ): List<DictionaryConfig.DictionaryEntry> =
         loadDictionaries(
             type = type,
-            configFile = configFile,
+            config = config,
             unconfiguredDictionariesEnabled = unconfiguredDictionariesEnabled,
         ).mapIndexed { index, dictionary ->
             DictionaryConfig.DictionaryEntry(
@@ -263,14 +327,13 @@ internal class DictionaryStorageDataSource(
 
     private fun loadDictionaries(
         type: DictionaryType,
-        configFile: File,
+        config: DictionaryConfig,
         unconfiguredDictionariesEnabled: Boolean,
     ): List<DictionaryInfo> {
         val stored = storedDictionaries(type)
-        val entries = loadConfig(configFile).entriesForType(type)
         return DictionaryManager.collectDictionaries(
             storedDicts = stored,
-            configDicts = entries,
+            configDicts = config.entriesForType(type),
             unconfiguredDictionariesEnabled = unconfiguredDictionariesEnabled,
         )
     }
@@ -286,13 +349,96 @@ internal class DictionaryStorageDataSource(
             File(dictionariesDir, "config.json")
         }
 
+    private fun schemeFile(profileId: String? = null): File =
+        if (profileRepository != null) {
+            if (profileId == null) {
+                profileRepository.dictionarySchemesFile()
+            } else {
+                profileRepository.dictionarySchemesFile(profileId)
+            }
+        } else {
+            File(dictionariesDir, "dictionary_schemes.json")
+        }
+
+    private fun activeSchemeConfig(profileId: String? = null): DictionaryConfig {
+        val store = loadSchemeStore(profileId)
+        return store.schemes.first { it.id == store.activeSchemeId }.config
+    }
+
+    private fun loadSchemeStore(profileId: String? = null): StoredDictionarySchemeStore {
+        val file = schemeFile(profileId)
+        val stored = runCatching {
+            if (!file.isFile) null else json.decodeFromString<StoredDictionarySchemeStore>(file.readText())
+        }.getOrNull()
+        return stored?.normalized() ?: StoredDictionarySchemeStore(
+            activeSchemeId = DefaultSchemeId,
+            schemes = listOf(
+                StoredDictionaryScheme(
+                    id = DefaultSchemeId,
+                    name = DefaultSchemeName,
+                    config = loadConfig(configFile(profileId)),
+                ),
+            ),
+        )
+    }
+
+    private fun saveSchemeStore(store: StoredDictionarySchemeStore, profileId: String? = null) {
+        val normalized = store.normalized()
+        val file = schemeFile(profileId)
+        file.parentFile?.mkdirs()
+        file.writeText(json.encodeToString(StoredDictionarySchemeStore.serializer(), normalized))
+        saveConfig(
+            config = normalized.schemes.first { it.id == normalized.activeSchemeId }.config,
+            file = configFile(profileId),
+        )
+    }
+
     private fun loadConfig(file: File = configFile): DictionaryConfig =
         runCatching {
             if (!file.exists()) return EmptyDictionaryConfig
             json.decodeFromString<DictionaryConfig>(file.readText())
         }.getOrDefault(EmptyDictionaryConfig)
 
+    @Serializable
+    private data class StoredDictionarySchemeStore(
+        val activeSchemeId: String,
+        val schemes: List<StoredDictionaryScheme>,
+    ) {
+        fun normalized(): StoredDictionarySchemeStore {
+            val normalizedSchemes = schemes
+                .distinctBy { it.id }
+                .map { it.copy(name = it.name.trim().ifBlank { DefaultSchemeName }) }
+                .ifEmpty {
+                    listOf(
+                        StoredDictionaryScheme(
+                            id = DefaultSchemeId,
+                            name = DefaultSchemeName,
+                            config = EmptyDictionaryConfig,
+                        ),
+                    )
+                }
+            return copy(
+                activeSchemeId = activeSchemeId.takeIf { id -> normalizedSchemes.any { it.id == id } }
+                    ?: normalizedSchemes.first().id,
+                schemes = normalizedSchemes,
+            )
+        }
+    }
+
+    @Serializable
+    private data class StoredDictionaryScheme(
+        val id: String,
+        val name: String,
+        val config: DictionaryConfig,
+    )
+
+    private fun StoredDictionaryScheme.toDictionaryScheme(): DictionaryScheme =
+        DictionaryScheme(id = id, name = name)
+
     private companion object {
+        const val DefaultSchemeId = "default"
+        const val DefaultSchemeName = "Default"
+
         fun defaultJson(): Json = Json {
             prettyPrint = true
             ignoreUnknownKeys = true
