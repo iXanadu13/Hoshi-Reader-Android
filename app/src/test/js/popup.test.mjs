@@ -1709,6 +1709,7 @@ test('kanji touch redirect renders in place and suppresses its duplicate click',
     const container = new FakeContainer();
     const target = new FakeElement(['.kanji-char']);
     target.textContent = '星';
+    setup.document.scrollingElement.scrollTop = 143;
     setup.context.installPopupTapHandlers(container);
 
     container.dispatch('touchstart', touchEvent(target, 20, 30));
@@ -1722,9 +1723,11 @@ test('kanji touch redirect renders in place and suppresses its duplicate click',
     assert.equal(duplicateClick.defaultPrevented, true);
     assert.equal(setup.selectTextCalls.length, 0);
     assert.equal(setup.entriesContainer.children[0].className, 'entry kanji-entry');
+    assert.equal(setup.document.scrollingElement.scrollTop, 0);
 
     setup.context.window.navigateBack();
     assert.equal(setup.entriesContainer.children.length, 0);
+    assert.equal(setup.document.scrollingElement.scrollTop, 143);
     setup.context.window.navigateForward();
     assert.equal(setup.entriesContainer.children[0].className, 'entry kanji-entry');
 });

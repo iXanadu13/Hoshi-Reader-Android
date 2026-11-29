@@ -326,15 +326,6 @@ internal fun DictionarySearchView(
         suppressAutomaticFocus = false
         requestSearchFocus()
     }
-    BackHandler(enabled = isActive && !uiState.showLookupHistory) {
-        searchViewModel.resetSearch()
-        childHistories = emptyMap()
-        rootIframeAtTop = true
-        pullDistancePx = 0f
-        suppressAutomaticFocus = true
-        focusManager.clearFocus(force = true)
-        keyboardController?.hide()
-    }
     LifecycleResumeEffect(iframeHostWebView) {
         iframeHostWebView?.onResume()
         onPauseOrDispose { iframeHostWebView?.onPause() }
@@ -436,6 +427,19 @@ internal fun DictionarySearchView(
             "window.hoshiReaderPopupHost && window.hoshiReaderPopupHost.navigateForward(${quote(DictionarySearchRootPopupId)})",
             null,
         )
+    }
+    BackHandler(enabled = isActive && !uiState.showLookupHistory) {
+        if (uiState.backCount > 0) {
+            navigateRootIframeBack()
+        } else {
+            searchViewModel.resetSearch()
+            childHistories = emptyMap()
+            rootIframeAtTop = true
+            pullDistancePx = 0f
+            suppressAutomaticFocus = true
+            focusManager.clearFocus(force = true)
+            keyboardController?.hide()
+        }
     }
     fun handleReaderPopupBridgeMessage(message: ReaderLookupPopupBridgeMessage) {
         when (message) {
