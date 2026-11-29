@@ -567,6 +567,7 @@
     <string name="advanced_sasayaki_audiobooks">Sasayaki (Audiobooks)</string>
     <string name="audio_sources">Sources</string>
     <string name="audio_add_source">Add Source</string>
+    <string name="audio_edit_source">Edit Source</string>
     <string name="audio_name">Name</string>
     <string name="audio_url">URL</string>
     <string name="audio_yomitan_json_supported">Yomitan JSON audio sources are supported</string>

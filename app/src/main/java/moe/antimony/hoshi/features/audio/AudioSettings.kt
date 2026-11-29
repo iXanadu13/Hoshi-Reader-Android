@@ -68,6 +68,17 @@ data class AudioSettings(
         return copy(audioSources = audioSources + source)
     }
 
+    fun updateSource(source: AudioSource, updated: AudioSource): AudioSettings {
+        if (source.isDefault || source.isBuiltInLocalAudioSource) return this
+        val name = updated.name.trim()
+        val url = updated.url.trim()
+        if (name.isBlank() || url.isBlank()) return this
+        val index = audioSources.indexOfFirst { it.url == source.url && !it.isDefault && !it.isBuiltInLocalAudioSource }
+        if (index < 0 || updated.copy(name = name, url = url).isBuiltInLocalAudioSource) return this
+        if (audioSources.withIndex().any { it.index != index && it.value.url == url }) return this
+        return copy(audioSources = audioSources.toMutableList().also { it[index] = source.copy(name = name, url = url) })
+    }
+
     companion object {
         const val LocalAudioPath = "Audio/android.db"
         const val LocalAudioSourceConfigPath = "Audio/android_sources.json"

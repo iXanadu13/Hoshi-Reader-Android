@@ -4,6 +4,7 @@ import android.text.format.Formatter
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.annotation.StringRes
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -75,6 +76,7 @@ import moe.antimony.hoshi.ui.UiText
 import moe.antimony.hoshi.ui.asString
 import moe.antimony.hoshi.ui.hoshiSingleLineTextFieldLineLimits
 import moe.antimony.hoshi.ui.hoshiTextFieldCursorBrush
+import moe.antimony.hoshi.ui.hoshiOutlinedTextFieldColors
 import moe.antimony.hoshi.ui.rememberSyncedTextFieldState
 import moe.antimony.hoshi.ui.HoshiButton as Button
 
@@ -95,6 +97,9 @@ fun AudioSettingsView(
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { localAudio.refresh() }
     var nameInput by remember { mutableStateOf("") }
     var urlInput by remember { mutableStateOf("") }
+    var editingSource by remember { mutableStateOf<AudioSource?>(null) }
+    var editingNameInput by rememberSaveable { mutableStateOf("") }
+    var editingUrlInput by rememberSaveable { mutableStateOf("") }
     var showImportOptions by rememberSaveable { mutableStateOf(false) }
     var showClearCacheConfirmation by rememberSaveable { mutableStateOf(false) }
     var showCacheLimitEditor by rememberSaveable { mutableStateOf(false) }
@@ -170,6 +175,11 @@ fun AudioSettingsView(
                                 },
                                 onMoveUp = { moveSource(loadedSettings, index, index - 1) },
                                 onMoveDown = { moveSource(loadedSettings, index, index + 1) },
+                                onEdit = {
+                                    editingSource = source
+                                    editingNameInput = source.name
+                                    editingUrlInput = source.url
+                                },
                             )
                             if (index < loadedSettings.audioSources.lastIndex) GroupDivider()
                         }
@@ -357,6 +367,64 @@ fun AudioSettingsView(
                     ),
                     progress = progress?.takeIf { it.totalBytes != null }?.fraction,
                     supportingText = progress?.label(context),
+                )
+            }
+            editingSource?.let { source ->
+                val nameScrollState = rememberScrollState()
+                val urlScrollState = rememberScrollState()
+                val nameState = rememberSyncedTextFieldState(
+                    value = editingNameInput,
+                    onValueChange = { editingNameInput = it },
+                    scrollState = nameScrollState,
+                )
+                val urlState = rememberSyncedTextFieldState(
+                    value = editingUrlInput,
+                    onValueChange = { editingUrlInput = it },
+                    scrollState = urlScrollState,
+                )
+                val next = loadedSettings.updateSource(
+                    source,
+                    source.copy(name = editingNameInput, url = editingUrlInput),
+                )
+                HoshiAlertDialog(
+                    onDismissRequest = { editingSource = null },
+                    title = { Text(stringResource(R.string.audio_edit_source)) },
+                    text = {
+                        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            OutlinedTextField(
+                                state = nameState,
+                                label = { Text(stringResource(R.string.audio_name)) },
+                                lineLimits = hoshiSingleLineTextFieldLineLimits(),
+                                scrollState = nameScrollState,
+                                colors = hoshiOutlinedTextFieldColors(),
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                            OutlinedTextField(
+                                state = urlState,
+                                label = { Text(stringResource(R.string.audio_url)) },
+                                lineLimits = hoshiSingleLineTextFieldLineLimits(),
+                                scrollState = urlScrollState,
+                                colors = hoshiOutlinedTextFieldColors(),
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                        }
+                    },
+                    confirmButton = {
+                        Button(
+                            enabled = next != loadedSettings,
+                            onClick = {
+                                save(next)
+                                editingSource = null
+                            },
+                        ) {
+                            Text(stringResource(R.string.action_save))
+                        }
+                    },
+                    dismissButton = {
+                        OutlinedButton(onClick = { editingSource = null }) {
+                            Text(stringResource(R.string.action_cancel))
+                        }
+                    },
                 )
             }
         }
@@ -566,8 +634,11 @@ private fun AudioSourceRow(
     onDelete: () -> Unit,
     onMoveUp: () -> Unit,
     onMoveDown: () -> Unit,
+    onEdit: () -> Unit,
 ) {
+    val canEdit = !source.isDefault && !source.isBuiltInLocalAudioSource
     ListItem(
+        modifier = Modifier.clickable(enabled = canEdit, onClick = onEdit),
         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
         headlineContent = { Text(audioSourceName(source), maxLines = 1) },
         supportingContent = {

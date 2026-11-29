@@ -92,6 +92,30 @@ class AudioSettingsTest {
     }
 
     @Test
+    fun updateSourceReplacesCustomSourceAndKeepsItsEnabledState() {
+        val source = AudioSource("Mine", "https://example.com/?term={term}", isEnabled = false)
+        val settings = AudioSettings(audioSources = AudioSettings.DefaultAudioSources + source)
+
+        val updated = settings.updateSource(
+            source,
+            source.copy(name = "Updated", url = "https://example.org/?term={term}"),
+        )
+
+        assertEquals("Updated", updated.audioSources.last().name)
+        assertEquals("https://example.org/?term={term}", updated.audioSources.last().url)
+        assertFalse(updated.audioSources.last().isEnabled)
+    }
+
+    @Test
+    fun updateSourceIgnoresDuplicateUrls() {
+        val source = AudioSource("Mine", "https://example.com/?term={term}")
+        val other = AudioSource("Other", "https://other.example/?term={term}")
+        val settings = AudioSettings(audioSources = AudioSettings.DefaultAudioSources + source + other)
+
+        assertEquals(settings, settings.updateSource(source, source.copy(url = other.url)))
+    }
+
+    @Test
     fun disablingBuiltInLocalAudioKeepsExternalAnkiconnectAndroidSource() {
         val external = AudioSource(
             name = "Ankiconnect Android",
