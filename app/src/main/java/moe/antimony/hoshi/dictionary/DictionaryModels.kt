@@ -42,6 +42,7 @@ data class DictionaryInfo(
 data class DictionaryScheme(
     val id: String,
     val name: String,
+    val collapsedDictionaries: Set<String> = emptySet(),
 )
 
 data class DictionaryUpdateCandidate(

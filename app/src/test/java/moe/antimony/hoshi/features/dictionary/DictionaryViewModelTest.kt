@@ -989,6 +989,9 @@ private class FakeDictionaryRepository(
         return dictionaries
     }
 
+    override suspend fun loadTermDictionariesForScheme(schemeId: String): List<DictionaryInfo> =
+        dictionaries[DictionaryType.Term].orEmpty()
+
     override suspend fun loadDictionarySchemes(): List<DictionaryScheme> = schemes
 
     override suspend fun activeDictionarySchemeId(): String = activeSchemeId
@@ -1111,6 +1114,20 @@ private class FakeDictionaryRepository(
 
     override suspend fun activateDictionaryScheme(id: String): Boolean {
         activeSchemeId = id
+        publishCompletedChange()
+        return true
+    }
+
+    override suspend fun updateDictionarySchemeCollapsedDictionaries(
+        id: String,
+        collapsedDictionaries: Set<String>,
+    ): Boolean {
+        schemes = schemes.map { scheme ->
+            if (scheme.id == id) scheme.copy(collapsedDictionaries = collapsedDictionaries) else scheme
+        }
+        if (activeSchemeId == id) {
+            updateSettings { current -> current.copy(collapsedDictionaries = collapsedDictionaries) }
+        }
         publishCompletedChange()
         return true
     }

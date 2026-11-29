@@ -50,6 +50,9 @@ internal class DictionaryRepository @Inject constructor(
     fun loadDictionaries(type: DictionaryType): List<DictionaryInfo> =
         storage.loadDictionaries(type)
 
+    fun loadDictionaries(type: DictionaryType, schemeId: String): List<DictionaryInfo> =
+        storage.loadDictionaries(type, schemeId)
+
     fun updatableDictionaries(): List<DictionaryUpdateCandidate> =
         storage.updatableDictionaries()
 
@@ -75,6 +78,9 @@ internal class DictionaryRepository @Inject constructor(
         if (changed) rebuildLookupQuery()
         return changed
     }
+
+    fun updateDictionarySchemeCollapsedDictionaries(id: String, collapsedDictionaries: Set<String>): Boolean =
+        storage.updateSchemeCollapsedDictionaries(id, collapsedDictionaries)
 
     fun importDictionary(
         contentResolver: ContentResolver,
@@ -147,7 +153,9 @@ internal class DictionaryRepository @Inject constructor(
     }
 
     fun deleteDictionary(type: DictionaryType, fileName: String) {
+        val title = storage.loadDictionaries(type).firstOrNull { it.path.name == fileName }?.index?.title
         storage.deleteDictionary(type, fileName)
+        title?.let(storage::removeDictionaryFromSchemeCollapsedDictionaries)
         storage.saveConfig(storage.currentConfig())
         rebuildLookupQuery()
     }
@@ -199,6 +207,8 @@ internal class DictionaryRepository @Inject constructor(
                     type = candidate.type,
                     oldFileName = installed.path.name,
                     replacementFileName = replacement.fileName,
+                    oldTitle = installedIndex.title,
+                    replacementTitle = replacement.index.title,
                     enabled = installed.isEnabled,
                     order = installed.order,
                     category = installed.category,

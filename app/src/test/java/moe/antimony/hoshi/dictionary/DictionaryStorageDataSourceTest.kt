@@ -71,6 +71,49 @@ class DictionaryStorageDataSourceTest {
     }
 
     @Test
+    fun dictionarySchemesKeepIndependentCollapsedStatesAndDictionaryLists() {
+        withTempDir { root ->
+            val storage = DictionaryStorageDataSource(root)
+            writeDictionary(storage.typeDirectory(DictionaryType.Term), "First", "First")
+            writeDictionary(storage.typeDirectory(DictionaryType.Term), "Second", "Second")
+            storage.saveConfig(
+                DictionaryConfig(
+                    termDictionaries = listOf(
+                        DictionaryConfig.DictionaryEntry("First", isEnabled = true, order = 0),
+                        DictionaryConfig.DictionaryEntry("Second", isEnabled = true, order = 1),
+                    ),
+                    frequencyDictionaries = emptyList(),
+                    pitchDictionaries = emptyList(),
+                ),
+            )
+
+            val alternate = storage.createScheme("Alternate")
+            storage.updateSchemeCollapsedDictionaries("default", setOf("First"))
+            storage.updateSchemeCollapsedDictionaries(alternate.id, setOf("Second"))
+
+            assertEquals(
+                setOf("First"),
+                storage.loadSchemes().first { it.id == "default" }.collapsedDictionaries,
+            )
+            assertEquals(
+                setOf("Second"),
+                storage.loadSchemes().first { it.id == alternate.id }.collapsedDictionaries,
+            )
+            assertEquals(
+                listOf("First", "Second"),
+                storage.loadDictionaries(DictionaryType.Term, alternate.id).map { it.index.title },
+            )
+
+            storage.activateScheme(alternate.id)
+            assertEquals(alternate.id, storage.activeSchemeId())
+            assertEquals(
+                setOf("Second"),
+                storage.loadSchemes().first { it.id == storage.activeSchemeId() }.collapsedDictionaries,
+            )
+        }
+    }
+
+    @Test
     fun categoryAndKanjiConfigurationPersistAcrossReload() {
         withTempDir { root ->
             val storage = DictionaryStorageDataSource(root)

@@ -358,10 +358,15 @@ fun DictionaryView(
                 settings = uiState.settings,
                 termDictionaries = uiState.dictionaries[DictionaryType.Term].orEmpty(),
                 frequencyDictionaries = uiState.dictionaries[DictionaryType.Frequency].orEmpty(),
+                schemes = uiState.schemes,
+                activeSchemeId = uiState.activeSchemeId,
+                termDictionariesByScheme = uiState.termDictionariesByScheme,
                 scanOtherLanguageTextLabelRes = scanOtherLanguageTextLabel(
                     profileState.effectiveContentLanguageProfile,
                 ),
                 onSettingsChange = dictionaryViewModel::updateSettings,
+                onDictionarySchemeCollapsedDictionariesChange =
+                    dictionaryViewModel::updateDictionarySchemeCollapsedDictionaries,
                 onClose = { destination = null },
                 modifier = modifier,
             )
@@ -1314,8 +1319,12 @@ private fun DictionarySettingsView(
     settings: DictionarySettings,
     termDictionaries: List<DictionaryInfo>,
     frequencyDictionaries: List<DictionaryInfo>,
+    schemes: List<DictionaryScheme>,
+    activeSchemeId: String?,
+    termDictionariesByScheme: Map<String, List<DictionaryInfo>>,
     @androidx.annotation.StringRes scanOtherLanguageTextLabelRes: Int?,
     onSettingsChange: ((DictionarySettings) -> DictionarySettings) -> Unit,
+    onDictionarySchemeCollapsedDictionariesChange: (String, Set<String>) -> Unit,
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -1323,16 +1332,11 @@ private fun DictionarySettingsView(
     if (showCollapsedDictionaries) {
         CollapsedDictionariesView(
             dictionaries = termDictionaries,
-            collapsedDictionaries = settings.collapsedDictionaries,
-            onToggleDictionary = { title ->
-                onSettingsChange { current ->
-                    val collapsed = current.collapsedDictionaries.toMutableSet()
-                    if (!collapsed.add(title)) {
-                        collapsed.remove(title)
-                    }
-                    current.copy(collapsedDictionaries = collapsed)
-                }
-            },
+            schemes = schemes,
+            activeSchemeId = activeSchemeId,
+            termDictionariesByScheme = termDictionariesByScheme,
+            legacyCollapsedDictionaries = settings.collapsedDictionaries,
+            onCollapsedDictionariesChange = onDictionarySchemeCollapsedDictionariesChange,
             onClose = { showCollapsedDictionaries = false },
             modifier = modifier,
         )
@@ -1541,14 +1545,33 @@ private fun DictionarySettingsView(
 @Composable
 private fun CollapsedDictionariesView(
     dictionaries: List<DictionaryInfo>,
-    collapsedDictionaries: Set<String>,
-    onToggleDictionary: (String) -> Unit,
+    schemes: List<DictionaryScheme>,
+    activeSchemeId: String?,
+    termDictionariesByScheme: Map<String, List<DictionaryInfo>>,
+    legacyCollapsedDictionaries: Set<String>,
+    onCollapsedDictionariesChange: (String, Set<String>) -> Unit,
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val colorScheme = MaterialTheme.colorScheme
+    val initialSchemeId = activeSchemeId ?: schemes.firstOrNull()?.id
+    var selectedSchemeId by remember(activeSchemeId) { mutableStateOf(initialSchemeId) }
+    var schemeMenuExpanded by remember { mutableStateOf(false) }
+    LaunchedEffect(schemes, activeSchemeId, selectedSchemeId) {
+        if (selectedSchemeId == null || schemes.none { it.id == selectedSchemeId }) {
+            selectedSchemeId = activeSchemeId ?: schemes.firstOrNull()?.id
+        }
+    }
+    val selectedScheme = schemes.firstOrNull { it.id == selectedSchemeId }
+    val selectedDictionaries = selectedSchemeId?.let(termDictionariesByScheme::get) ?: dictionaries
+    val selectedCollapsedDictionaries = when {
+        selectedSchemeId == activeSchemeId && selectedScheme?.collapsedDictionaries?.isEmpty() == true -> {
+            legacyCollapsedDictionaries
+        }
+        else -> selectedScheme?.collapsedDictionaries.orEmpty()
+    }
     SettingsDetailScaffold(
-        state = SettingsLoadState.Loaded(dictionaries to collapsedDictionaries),
+        state = SettingsLoadState.Loaded(selectedDictionaries to selectedCollapsedDictionaries),
         title = stringResource(R.string.dictionary_collapse_dictionaries),
         onClose = onClose,
         modifier = modifier.fillMaxSize(),
@@ -1561,6 +1584,36 @@ private fun CollapsedDictionariesView(
                 .padding(innerPadding)
                 .padding(horizontal = 16.dp),
         ) {
+            if (schemes.isNotEmpty()) {
+                item {
+                    ListItem(
+                        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                        headlineContent = { Text(stringResource(R.string.dictionary_schemes_title)) },
+                        trailingContent = {
+                            Box {
+                                TextButton(onClick = { schemeMenuExpanded = true }) {
+                                    Text(selectedScheme?.name ?: stringResource(R.string.dictionary_scheme_default))
+                                }
+                                DropdownMenu(
+                                    expanded = schemeMenuExpanded,
+                                    onDismissRequest = { schemeMenuExpanded = false },
+                                ) {
+                                    schemes.forEach { scheme ->
+                                        DropdownMenuItem(
+                                            text = { Text(scheme.name) },
+                                            onClick = {
+                                                selectedSchemeId = scheme.id
+                                                schemeMenuExpanded = false
+                                            },
+                                        )
+                                    }
+                                }
+                            }
+                        },
+                    )
+                    GroupDivider()
+                }
+            }
             if (dictionaries.isEmpty()) {
                 item {
                     Text(
@@ -1574,7 +1627,15 @@ private fun CollapsedDictionariesView(
                 items(dictionaries, key = { it.path.name }) { dictionary ->
                     val title = dictionary.index.title
                     ListItem(
-                        modifier = Modifier.clickable { onToggleDictionary(title) },
+                        modifier = Modifier.clickable {
+                            selectedSchemeId?.let { schemeId ->
+                                val collapsed = collapsedDictionaries.toMutableSet()
+                                if (!collapsed.add(title)) {
+                                    collapsed.remove(title)
+                                }
+                                onCollapsedDictionariesChange(schemeId, collapsed)
+                            }
+                        },
                         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                         headlineContent = {
                             Text(

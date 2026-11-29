@@ -13,7 +13,7 @@ Release notes before v1.3.0 are in [CHANGELOG_ARCHIVE.md](CHANGELOG_ARCHIVE.md).
 - Show the storage used by cached word audio in Audio settings.
 - Configure and test an HTTP proxy for the app's HTTP and HTTPS requests.
 - Control whether pulling down and releasing on Dictionary clears the search input.
-- Create multiple dictionary schemes and switch between different enabled dictionary combinations.
+- Create multiple dictionary schemes, switch between different enabled dictionary combinations, and configure custom collapsed dictionaries independently for each scheme.
 
 ### Fixed
 

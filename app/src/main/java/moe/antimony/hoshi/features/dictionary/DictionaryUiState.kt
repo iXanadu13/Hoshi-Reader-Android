@@ -15,6 +15,7 @@ internal data class DictionaryUiState(
     val selectedType: DictionaryType = DictionaryType.Term,
     val dictionaries: Map<DictionaryType, List<DictionaryInfo>> = emptyMap(),
     val schemes: List<DictionaryScheme> = emptyList(),
+    val termDictionariesByScheme: Map<String, List<DictionaryInfo>> = emptyMap(),
     val activeSchemeId: String? = null,
     val updatableDictionaries: List<DictionaryUpdateCandidate> = emptyList(),
     val settings: DictionarySettings = DictionarySettings(),

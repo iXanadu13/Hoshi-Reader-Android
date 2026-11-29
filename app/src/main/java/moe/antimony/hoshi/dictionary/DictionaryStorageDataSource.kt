@@ -41,16 +41,27 @@ internal class DictionaryStorageDataSource(
 
     fun loadSchemes(): List<DictionaryScheme> = loadSchemeStore().schemes.map { it.toDictionaryScheme() }
 
+    fun loadDictionaries(type: DictionaryType, schemeId: String): List<DictionaryInfo> {
+        val scheme = loadSchemeStore().schemes.firstOrNull { it.id == schemeId } ?: return emptyList()
+        return loadDictionaries(
+            type = type,
+            config = scheme.config,
+            unconfiguredDictionariesEnabled = false,
+        )
+    }
+
     fun activeSchemeId(): String = loadSchemeStore().activeSchemeId
 
     fun createScheme(name: String): DictionaryScheme {
         val trimmedName = name.trim()
         require(trimmedName.isNotEmpty()) { "Dictionary scheme name must not be blank." }
         val store = loadSchemeStore()
+        val activeScheme = store.schemes.first { it.id == store.activeSchemeId }
         val scheme = StoredDictionaryScheme(
             id = UUID.randomUUID().toString(),
             name = trimmedName,
             config = currentConfig(),
+            collapsedDictionaries = activeScheme.collapsedDictionaries,
         )
         saveSchemeStore(store.copy(schemes = store.schemes + scheme))
         return scheme.toDictionaryScheme()
@@ -85,6 +96,32 @@ internal class DictionaryStorageDataSource(
         if (store.activeSchemeId == id) return false
         require(store.schemes.any { it.id == id }) { "Unknown dictionary scheme: $id" }
         saveSchemeStore(store.copy(activeSchemeId = id))
+        return true
+    }
+
+    fun updateSchemeCollapsedDictionaries(id: String, collapsedDictionaries: Set<String>): Boolean {
+        val store = loadSchemeStore()
+        val normalized = collapsedDictionaries.filter { it.isNotBlank() }.toSet()
+        val scheme = store.schemes.firstOrNull { it.id == id } ?: return false
+        if (scheme.collapsedDictionaries == normalized) return false
+        saveSchemeStore(
+            store.copy(
+                schemes = store.schemes.map { current ->
+                    if (current.id == id) current.copy(collapsedDictionaries = normalized) else current
+                },
+            ),
+        )
+        return true
+    }
+
+    fun removeDictionaryFromSchemeCollapsedDictionaries(title: String): Boolean {
+        if (title.isBlank()) return false
+        val store = loadSchemeStore()
+        val updatedSchemes = store.schemes.map { scheme ->
+            scheme.copy(collapsedDictionaries = scheme.collapsedDictionaries - title)
+        }
+        if (updatedSchemes == store.schemes) return false
+        saveSchemeStore(store.copy(schemes = updatedSchemes))
         return true
     }
 
@@ -166,20 +203,36 @@ internal class DictionaryStorageDataSource(
         type: DictionaryType,
         oldFileName: String,
         replacementFileName: String,
+        oldTitle: String,
+        replacementTitle: String,
         enabled: Boolean,
         order: Int,
         category: DictionaryCategory,
     ) {
         val profiles = profileRepository?.state?.value?.profiles
         if (profiles == null) {
-            saveConfig(configWithImportedDictionaryReplacing(type, replacementFileName, enabled, order, category))
+            val store = loadSchemeStore()
+            val updatedSchemes = store.schemes.map { scheme ->
+                scheme.copy(
+                    config = if (scheme.id == store.activeSchemeId) {
+                        configWithImportedDictionaryReplacing(type, replacementFileName, enabled, order, category)
+                    } else {
+                        scheme.config.withUpdatedDictionaryReplacement(type, oldFileName, replacementFileName)
+                    },
+                    collapsedDictionaries = scheme.collapsedDictionaries.renamedBy(oldTitle, replacementTitle),
+                )
+            }
+            saveSchemeStore(store.copy(schemes = updatedSchemes))
             return
         }
 
         profiles.forEach { profile ->
             val store = loadSchemeStore(profile.id)
             val updatedSchemes = store.schemes.map { scheme ->
-                scheme.copy(config = scheme.config.withUpdatedDictionaryReplacement(type, oldFileName, replacementFileName))
+                scheme.copy(
+                    config = scheme.config.withUpdatedDictionaryReplacement(type, oldFileName, replacementFileName),
+                    collapsedDictionaries = scheme.collapsedDictionaries.renamedBy(oldTitle, replacementTitle),
+                )
             }
             if (updatedSchemes != store.schemes) {
                 saveSchemeStore(store.copy(schemes = updatedSchemes), profile.id)
@@ -430,10 +483,15 @@ internal class DictionaryStorageDataSource(
         val id: String,
         val name: String,
         val config: DictionaryConfig,
+        val collapsedDictionaries: Set<String> = emptySet(),
     )
 
     private fun StoredDictionaryScheme.toDictionaryScheme(): DictionaryScheme =
-        DictionaryScheme(id = id, name = name)
+        DictionaryScheme(
+            id = id,
+            name = name,
+            collapsedDictionaries = collapsedDictionaries,
+        )
 
     private companion object {
         const val DefaultSchemeId = "default"
@@ -470,6 +528,9 @@ private fun DictionaryConfig.copyForType(
     DictionaryType.Pitch -> copy(pitchDictionaries = transform(pitchDictionaries))
     DictionaryType.Kanji -> copy(kanjiDictionaries = transform(kanjiDictionaries))
 }
+
+private fun Set<String>.renamedBy(oldTitle: String, newTitle: String): Set<String> =
+    mapTo(mutableSetOf()) { title -> if (title == oldTitle) newTitle else title }
 
 private fun DictionaryConfig.withUpdatedDictionaryReplacement(
     type: DictionaryType,
