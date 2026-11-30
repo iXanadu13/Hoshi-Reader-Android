@@ -41,6 +41,7 @@ import moe.antimony.hoshi.R
 import moe.antimony.hoshi.epub.StatisticsArchiveSummary
 import moe.antimony.hoshi.ui.ErrorDetailsText
 import moe.antimony.hoshi.features.settings.SettingsDetailScaffold
+import moe.antimony.hoshi.features.reader.ReaderPopupLookupMinimumVisibleSlider
 import moe.antimony.hoshi.features.reader.ReaderSettings
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
@@ -153,6 +154,69 @@ private fun StatisticsSettingsContent(
                                 onSettingsChange { current -> current.copy(statisticsAutostartOnPageTurn = it) }
                             },
                         )
+                    },
+                )
+            }
+        }
+        item(key = "reader_popup_lookup") {
+            StatisticsSettingsSection {
+                ListItem(
+                    colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                    headlineContent = {
+                        Text(stringResource(R.string.reader_statistics_include_reader_popup_lookups))
+                    },
+                    trailingContent = {
+                        Switch(
+                            checked = settings.statisticsIncludeReaderPopupLookups,
+                            onCheckedChange = {
+                                onSettingsChange { current ->
+                                    current.copy(statisticsIncludeReaderPopupLookups = it)
+                                }
+                            },
+                        )
+                    },
+                )
+                StatisticsSettingsDivider()
+                ListItem(
+                    colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                    headlineContent = {
+                        Text(stringResource(R.string.reader_statistics_include_reader_popup_lookup_duration))
+                    },
+                    trailingContent = {
+                        Switch(
+                            checked = settings.statisticsIncludeReaderPopupLookupDuration,
+                            onCheckedChange = {
+                                onSettingsChange { current ->
+                                    current.copy(statisticsIncludeReaderPopupLookupDuration = it)
+                                }
+                            },
+                        )
+                    },
+                )
+                StatisticsSettingsDivider()
+                ListItem(
+                    colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                    headlineContent = {
+                        Text(stringResource(R.string.reader_statistics_record_reader_popup_lookups_in_history))
+                    },
+                    trailingContent = {
+                        Switch(
+                            checked = settings.recordReaderPopupLookupsInHistory,
+                            onCheckedChange = {
+                                onSettingsChange { current ->
+                                    current.copy(recordReaderPopupLookupsInHistory = it)
+                                }
+                            },
+                        )
+                    },
+                )
+                StatisticsSettingsDivider()
+                ReaderPopupLookupMinimumVisibleSlider(
+                    seconds = settings.readerPopupLookupMinimumVisibleSeconds,
+                    onValueChange = { seconds ->
+                        onSettingsChange { current ->
+                            current.copy(readerPopupLookupMinimumVisibleSeconds = seconds)
+                        }
                     },
                 )
             }

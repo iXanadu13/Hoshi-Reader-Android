@@ -42,6 +42,7 @@ import moe.antimony.hoshi.features.display.resolveDisplaySettings
 import moe.antimony.hoshi.features.sync.StatisticsSyncMode
 import moe.antimony.hoshi.profiles.ProfileRepository
 import java.util.Locale
+import kotlin.math.roundToInt
 
 internal const val ReaderPopupScaleMin = 0.8
 internal const val ReaderPopupScaleMax = 2.0
@@ -59,6 +60,23 @@ internal const val ReaderPageSwipeThresholdDefaultPx = 72
 internal const val ReaderPageSwipeThresholdMinPx = 0
 internal const val ReaderPageSwipeThresholdMaxPx = 360
 internal const val ReaderPageSwipeThresholdStepPx = 18
+internal const val ReaderPopupLookupMinimumVisibleDefaultSeconds = 2f
+internal const val ReaderPopupLookupMinimumVisibleMinSeconds = 0f
+internal const val ReaderPopupLookupMinimumVisibleMaxSeconds = 5f
+internal const val ReaderPopupLookupMinimumVisibleStepSeconds = 0.5f
+internal const val ReaderPopupLookupMinimumVisibleSliderSteps = 9
+
+internal fun normalizeReaderPopupLookupMinimumVisibleSeconds(value: Float): Float {
+    val bounded = value.coerceIn(
+        ReaderPopupLookupMinimumVisibleMinSeconds,
+        ReaderPopupLookupMinimumVisibleMaxSeconds,
+    )
+    return (bounded / ReaderPopupLookupMinimumVisibleStepSeconds).roundToInt() *
+        ReaderPopupLookupMinimumVisibleStepSeconds
+}
+
+internal fun readerPopupLookupMinimumVisibleMillis(seconds: Float): Long =
+    (normalizeReaderPopupLookupMinimumVisibleSeconds(seconds) * 1_000f).roundToInt().toLong()
 
 internal fun Double.coerceReaderPopupScale(): Double =
     coerceIn(ReaderPopupScaleMin, ReaderPopupScaleMax)
@@ -110,6 +128,9 @@ data class ReaderSettings(
     val statisticsResetMinutes: Int = 0,
     val statisticsSyncEnabled: Boolean = true,
     val statisticsSyncMode: StatisticsSyncMode = StatisticsSyncMode.Merge,
+    val readerPopupLookupMinimumVisibleSeconds: Float = ReaderPopupLookupMinimumVisibleDefaultSeconds,
+    val statisticsIncludeReaderPopupLookups: Boolean = false,
+    val statisticsIncludeReaderPopupLookupDuration: Boolean = false,
     val showStatisticsToggle: Boolean = false,
     val showReadingSpeed: Boolean = false,
     val showReadingTime: Boolean = false,
@@ -144,6 +165,7 @@ data class ReaderSettings(
     val popupReducedMotionScrolling: Boolean = false,
     val popupReducedMotionScrollPercent: Int = 100,
     val popupReducedMotionSwipeThreshold: Int = 40,
+    val recordReaderPopupLookupsInHistory: Boolean = false,
     val volumeKeysTurnPages: Boolean = false,
     val volumeKeysNavigatePopupTerms: Boolean = false,
     val volumeKeysSeekSasayaki: Boolean = false,
@@ -449,6 +471,17 @@ class ReaderSettingsStore(context: Context) : ReaderSettingsLegacySource {
         },
         statisticsSyncEnabled = preferences.getBoolean("statisticsEnableSync", true),
         statisticsSyncMode = StatisticsSyncMode.fromRawValue(preferences.getString("statisticsSyncMode", null)),
+        readerPopupLookupMinimumVisibleSeconds = normalizeReaderPopupLookupMinimumVisibleSeconds(
+            preferences.getFloat(
+                "readerPopupLookupMinimumVisibleSeconds",
+                ReaderPopupLookupMinimumVisibleDefaultSeconds,
+            ),
+        ),
+        statisticsIncludeReaderPopupLookups = preferences.getBoolean("statisticsIncludeReaderPopupLookups", false),
+        statisticsIncludeReaderPopupLookupDuration = preferences.getBoolean(
+            "statisticsIncludeReaderPopupLookupDuration",
+            false,
+        ),
         showStatisticsToggle = preferences.getBoolean("readerShowStatisticsToggle", false),
         showReadingSpeed = preferences.getBoolean("readerShowReadingSpeed", false),
         showReadingTime = preferences.getBoolean("readerShowReadingTime", false),
@@ -488,6 +521,7 @@ class ReaderSettingsStore(context: Context) : ReaderSettingsLegacySource {
         popupReducedMotionScrolling = preferences.getBoolean("popupReducedMotionScrolling", false),
         popupReducedMotionScrollPercent = preferences.getInt("popupReducedMotionScrollPercent", 100).coerceIn(40, 100),
         popupReducedMotionSwipeThreshold = preferences.getInt("popupReducedMotionSwipeThreshold", 40).coerceIn(0, 100),
+        recordReaderPopupLookupsInHistory = preferences.getBoolean("recordReaderPopupLookupsInHistory", false),
         volumeKeysTurnPages = preferences.getBoolean("volumeKeysTurnPages", false),
         volumeKeysNavigatePopupTerms = preferences.getBoolean("volumeKeysNavigatePopupTerms", false),
         volumeKeysSeekSasayaki = preferences.getBoolean("volumeKeysSeekSasayaki", false),
@@ -531,6 +565,15 @@ class ReaderSettingsStore(context: Context) : ReaderSettingsLegacySource {
             .remove("statisticsAutostartMode")
             .putBoolean("statisticsEnableSync", settings.statisticsSyncEnabled)
             .putString("statisticsSyncMode", settings.statisticsSyncMode.rawValue)
+            .putFloat(
+                "readerPopupLookupMinimumVisibleSeconds",
+                normalizeReaderPopupLookupMinimumVisibleSeconds(settings.readerPopupLookupMinimumVisibleSeconds),
+            )
+            .putBoolean("statisticsIncludeReaderPopupLookups", settings.statisticsIncludeReaderPopupLookups)
+            .putBoolean(
+                "statisticsIncludeReaderPopupLookupDuration",
+                settings.statisticsIncludeReaderPopupLookupDuration,
+            )
             .putBoolean("readerShowStatisticsToggle", settings.showStatisticsToggle)
             .putBoolean("readerShowReadingSpeed", settings.showReadingSpeed)
             .putBoolean("readerShowReadingTime", settings.showReadingTime)
@@ -566,6 +609,7 @@ class ReaderSettingsStore(context: Context) : ReaderSettingsLegacySource {
             .putBoolean("popupReducedMotionScrolling", settings.popupReducedMotionScrolling)
             .putInt("popupReducedMotionScrollPercent", settings.popupReducedMotionScrollPercent)
             .putInt("popupReducedMotionSwipeThreshold", settings.popupReducedMotionSwipeThreshold)
+            .putBoolean("recordReaderPopupLookupsInHistory", settings.recordReaderPopupLookupsInHistory)
             .putBoolean("volumeKeysTurnPages", settings.volumeKeysTurnPages)
             .putBoolean("volumeKeysNavigatePopupTerms", settings.volumeKeysNavigatePopupTerms)
             .putBoolean("volumeKeysSeekSasayaki", settings.volumeKeysSeekSasayaki)
@@ -739,6 +783,12 @@ class ReaderSettingsRepository(
             statisticsResetMinutes = this[KEY_STATISTICS_RESET_MINUTES] ?: 0,
             statisticsSyncEnabled = this[KEY_STATISTICS_SYNC_ENABLED] ?: true,
             statisticsSyncMode = StatisticsSyncMode.fromRawValue(this[KEY_STATISTICS_SYNC_MODE]),
+            readerPopupLookupMinimumVisibleSeconds = normalizeReaderPopupLookupMinimumVisibleSeconds(
+                this[KEY_READER_POPUP_LOOKUP_MINIMUM_VISIBLE_SECONDS]
+                    ?: ReaderPopupLookupMinimumVisibleDefaultSeconds,
+            ),
+            statisticsIncludeReaderPopupLookups = this[KEY_STATISTICS_INCLUDE_READER_POPUP_LOOKUPS] ?: false,
+            statisticsIncludeReaderPopupLookupDuration = this[KEY_STATISTICS_INCLUDE_READER_POPUP_LOOKUP_DURATION] ?: false,
             showStatisticsToggle = this[KEY_SHOW_STATISTICS_TOGGLE] ?: false,
             showReadingSpeed = this[KEY_SHOW_READING_SPEED] ?: false,
             showReadingTime = this[KEY_SHOW_READING_TIME] ?: false,
@@ -777,6 +827,7 @@ class ReaderSettingsRepository(
             popupReducedMotionScrolling = this[KEY_POPUP_REDUCED_MOTION_SCROLLING] ?: false,
             popupReducedMotionScrollPercent = (this[KEY_POPUP_REDUCED_MOTION_SCROLL_PERCENT] ?: 100).coerceIn(40, 100),
             popupReducedMotionSwipeThreshold = (this[KEY_POPUP_REDUCED_MOTION_SWIPE_THRESHOLD] ?: 40).coerceIn(0, 100),
+            recordReaderPopupLookupsInHistory = this[KEY_RECORD_READER_POPUP_LOOKUPS_IN_HISTORY] ?: false,
             volumeKeysTurnPages = this[KEY_VOLUME_KEYS_TURN_PAGES] ?: false,
             volumeKeysNavigatePopupTerms = this[KEY_VOLUME_KEYS_NAVIGATE_POPUP_TERMS] ?: false,
             volumeKeysSeekSasayaki = this[KEY_VOLUME_KEYS_SEEK_SASAYAKI] ?: false,
@@ -821,6 +872,11 @@ class ReaderSettingsRepository(
         this[KEY_STATISTICS_RESET_MINUTES] = settings.statisticsResetMinutes
         this[KEY_STATISTICS_SYNC_ENABLED] = settings.statisticsSyncEnabled
         this[KEY_STATISTICS_SYNC_MODE] = settings.statisticsSyncMode.rawValue
+        this[KEY_READER_POPUP_LOOKUP_MINIMUM_VISIBLE_SECONDS] = normalizeReaderPopupLookupMinimumVisibleSeconds(
+            settings.readerPopupLookupMinimumVisibleSeconds,
+        )
+        this[KEY_STATISTICS_INCLUDE_READER_POPUP_LOOKUPS] = settings.statisticsIncludeReaderPopupLookups
+        this[KEY_STATISTICS_INCLUDE_READER_POPUP_LOOKUP_DURATION] = settings.statisticsIncludeReaderPopupLookupDuration
         this[KEY_SHOW_STATISTICS_TOGGLE] = settings.showStatisticsToggle
         this[KEY_SHOW_READING_SPEED] = settings.showReadingSpeed
         this[KEY_SHOW_READING_TIME] = settings.showReadingTime
@@ -856,6 +912,7 @@ class ReaderSettingsRepository(
         this[KEY_POPUP_REDUCED_MOTION_SCROLLING] = settings.popupReducedMotionScrolling
         this[KEY_POPUP_REDUCED_MOTION_SCROLL_PERCENT] = settings.popupReducedMotionScrollPercent
         this[KEY_POPUP_REDUCED_MOTION_SWIPE_THRESHOLD] = settings.popupReducedMotionSwipeThreshold
+        this[KEY_RECORD_READER_POPUP_LOOKUPS_IN_HISTORY] = settings.recordReaderPopupLookupsInHistory
         this[KEY_VOLUME_KEYS_TURN_PAGES] = settings.volumeKeysTurnPages
         this[KEY_VOLUME_KEYS_NAVIGATE_POPUP_TERMS] = settings.volumeKeysNavigatePopupTerms
         this[KEY_VOLUME_KEYS_SEEK_SASAYAKI] = settings.volumeKeysSeekSasayaki
@@ -873,6 +930,12 @@ class ReaderSettingsRepository(
         this[KEY_STATISTICS_RESET_MINUTES] = settings.statisticsResetMinutes
         this[KEY_STATISTICS_SYNC_ENABLED] = settings.statisticsSyncEnabled
         this[KEY_STATISTICS_SYNC_MODE] = settings.statisticsSyncMode.rawValue
+        this[KEY_READER_POPUP_LOOKUP_MINIMUM_VISIBLE_SECONDS] = normalizeReaderPopupLookupMinimumVisibleSeconds(
+            settings.readerPopupLookupMinimumVisibleSeconds,
+        )
+        this[KEY_STATISTICS_INCLUDE_READER_POPUP_LOOKUPS] = settings.statisticsIncludeReaderPopupLookups
+        this[KEY_STATISTICS_INCLUDE_READER_POPUP_LOOKUP_DURATION] = settings.statisticsIncludeReaderPopupLookupDuration
+        this[KEY_RECORD_READER_POPUP_LOOKUPS_IN_HISTORY] = settings.recordReaderPopupLookupsInHistory
         this[KEY_VOLUME_KEYS_TURN_PAGES] = settings.volumeKeysTurnPages
         this[KEY_VOLUME_KEYS_NAVIGATE_POPUP_TERMS] = settings.volumeKeysNavigatePopupTerms
         this[KEY_VOLUME_KEYS_SEEK_SASAYAKI] = settings.volumeKeysSeekSasayaki
@@ -962,6 +1025,12 @@ class ReaderSettingsRepository(
         private val KEY_STATISTICS_RESET_MINUTES = intPreferencesKey("statisticsResetMinutes")
         private val KEY_STATISTICS_SYNC_ENABLED = booleanPreferencesKey("statisticsEnableSync")
         private val KEY_STATISTICS_SYNC_MODE = stringPreferencesKey("statisticsSyncMode")
+        private val KEY_READER_POPUP_LOOKUP_MINIMUM_VISIBLE_SECONDS =
+            floatPreferencesKey("readerPopupLookupMinimumVisibleSeconds")
+        private val KEY_STATISTICS_INCLUDE_READER_POPUP_LOOKUPS =
+            booleanPreferencesKey("statisticsIncludeReaderPopupLookups")
+        private val KEY_STATISTICS_INCLUDE_READER_POPUP_LOOKUP_DURATION =
+            booleanPreferencesKey("statisticsIncludeReaderPopupLookupDuration")
         private val KEY_SHOW_STATISTICS_TOGGLE = booleanPreferencesKey("readerShowStatisticsToggle")
         private val KEY_SHOW_READING_SPEED = booleanPreferencesKey("readerShowReadingSpeed")
         private val KEY_SHOW_READING_TIME = booleanPreferencesKey("readerShowReadingTime")
@@ -997,6 +1066,8 @@ class ReaderSettingsRepository(
         private val KEY_POPUP_REDUCED_MOTION_SCROLLING = booleanPreferencesKey("popupReducedMotionScrolling")
         private val KEY_POPUP_REDUCED_MOTION_SCROLL_PERCENT = intPreferencesKey("popupReducedMotionScrollPercent")
         private val KEY_POPUP_REDUCED_MOTION_SWIPE_THRESHOLD = intPreferencesKey("popupReducedMotionSwipeThreshold")
+        private val KEY_RECORD_READER_POPUP_LOOKUPS_IN_HISTORY =
+            booleanPreferencesKey("recordReaderPopupLookupsInHistory")
         private val KEY_VOLUME_KEYS_TURN_PAGES = booleanPreferencesKey("volumeKeysTurnPages")
         private val KEY_VOLUME_KEYS_NAVIGATE_POPUP_TERMS = booleanPreferencesKey("volumeKeysNavigatePopupTerms")
         private val KEY_VOLUME_KEYS_SEEK_SASAYAKI = booleanPreferencesKey("volumeKeysSeekSasayaki")

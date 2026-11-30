@@ -154,6 +154,18 @@ fun ReaderWebView(
     val appContainer = LocalHoshiUiDependencies.current
     val profileState by appContainer.profileRepository.state.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
+    val readerPopupLookupRecorder = remember(appContainer, scope) {
+        ReaderPopupLookupRecorder(
+            scope = scope,
+            recordHistory = appContainer.dictionaryLookupHistory::record,
+            recordStatistics = { startedAt, endedAt, lookupCount ->
+                appContainer.lookupStatisticsRepository.recordSession(startedAt, endedAt, lookupCount)
+            },
+        )
+    }
+    DisposableEffect(readerPopupLookupRecorder) {
+        onDispose { readerPopupLookupRecorder.clear() }
+    }
     val fontManager = appContainer.readerFontManager
     val fontLibraryState by fontManager.libraryState.collectAsStateWithLifecycle()
     val readerImageResourceBridge = remember(book, fontManager) {
@@ -751,6 +763,7 @@ fun ReaderWebView(
     }
     fun setLookupPopups(nextPopups: List<LookupPopupItem>) {
         val activeIds = nextPopups.mapTo(mutableSetOf()) { it.id }
+        readerPopupLookupRecorder.updateActivePopupIds(activeIds)
         readerPopupHistories = readerPopupHistories.filterKeys(activeIds::contains)
         rootSelectionHighlight = rootSelectionHighlight?.takeIf { highlight ->
             highlight.popupId == null || highlight.popupId in activeIds
@@ -956,7 +969,14 @@ fun ReaderWebView(
     fun handleReaderPopupBridgeMessage(message: ReaderLookupPopupBridgeMessage) {
         when (message) {
             is ReaderLookupPopupBridgeMessage.OpenLink -> context.openPopupExternalLink(message.url)
-            is ReaderLookupPopupBridgeMessage.OpenDictionaryLookup -> context.openDictionaryLookup(message.query)
+            is ReaderLookupPopupBridgeMessage.OpenDictionaryLookup -> {
+                val record = readerPopupLookupRecorder.finishFor(message.popupId, message.query)
+                context.openDictionaryLookup(
+                    query = message.query,
+                    historyAlreadyRecorded = record?.historyRecorded == true,
+                    statisticsAlreadyRecorded = record?.statisticsRecorded == true,
+                )
+            }
             is ReaderLookupPopupBridgeMessage.TapOutside -> {
                 val index = popupIndex(message.popupId).takeIf { it >= 0 } ?: return
                 setLookupPopups(closeChildPopupsAndClearSelection(stateHolder.lookupPopups, index))
@@ -1047,6 +1067,7 @@ fun ReaderWebView(
             }
             is ReaderLookupPopupBridgeMessage.LookupRedirect -> {
                 val popup = popupById(message.popupId) ?: return
+                readerPopupLookupRecorder.finishPopup(message.popupId)
                 val results = dictionaryRepository.lookup(
                     message.query,
                     popup.state.dictionarySettings.maxResults,
@@ -1123,7 +1144,19 @@ fun ReaderWebView(
                         )
                 }
             }
-            is ReaderLookupPopupBridgeMessage.ContentReady -> Unit
+            is ReaderLookupPopupBridgeMessage.ContentReady -> {
+                val popup = popupById(message.popupId) ?: return
+                readerPopupLookupRecorder.onPopupContentReady(
+                    popupId = popup.id,
+                    query = popup.state.selection.text,
+                    includeHistory = effectiveSettings.recordReaderPopupLookupsInHistory,
+                    includeStatistics = effectiveSettings.statisticsIncludeReaderPopupLookups,
+                    includeDuration = effectiveSettings.statisticsIncludeReaderPopupLookupDuration,
+                    minimumVisibleMillis = readerPopupLookupMinimumVisibleMillis(
+                        effectiveSettings.readerPopupLookupMinimumVisibleSeconds,
+                    ),
+                )
+            }
             is ReaderLookupPopupBridgeMessage.TtsReplaySentence,
             is ReaderLookupPopupBridgeMessage.TtsTogglePlayback,
             is ReaderLookupPopupBridgeMessage.TtsPlayForward -> {

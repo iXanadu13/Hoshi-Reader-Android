@@ -9,6 +9,10 @@ import moe.antimony.hoshi.MainActivity
 
 internal const val OpenDictionaryLookupAction = "moe.antimony.hoshi.action.OPEN_DICTIONARY_LOOKUP"
 internal const val OpenDictionaryLookupTextExtra = "moe.antimony.hoshi.extra.DICTIONARY_LOOKUP_TEXT"
+internal const val OpenDictionaryLookupHistoryRecordedExtra =
+    "moe.antimony.hoshi.extra.DICTIONARY_LOOKUP_HISTORY_RECORDED"
+internal const val OpenDictionaryLookupStatisticsRecordedExtra =
+    "moe.antimony.hoshi.extra.DICTIONARY_LOOKUP_STATISTICS_RECORDED"
 
 internal enum class DictionaryDeepLinkDestination {
     Overlay,
@@ -61,17 +65,23 @@ internal data class DictionaryDeepLinkRequest(
 data class PendingDictionaryLookupRequest(
     val query: String,
     val requestId: Long,
+    val historyAlreadyRecorded: Boolean = false,
+    val statisticsAlreadyRecorded: Boolean = false,
 ) {
     companion object {
         fun from(
             action: String?,
             query: String?,
             requestId: Long,
+            historyAlreadyRecorded: Boolean = false,
+            statisticsAlreadyRecorded: Boolean = false,
         ): PendingDictionaryLookupRequest? =
             if (action == OpenDictionaryLookupAction) {
                 PendingDictionaryLookupRequest(
                     query = query.orEmpty(),
                     requestId = requestId,
+                    historyAlreadyRecorded = historyAlreadyRecorded,
+                    statisticsAlreadyRecorded = statisticsAlreadyRecorded,
                 )
             } else {
                 null
@@ -82,16 +92,24 @@ data class PendingDictionaryLookupRequest(
                 action = intent?.action,
                 query = intent?.getStringExtra(OpenDictionaryLookupTextExtra),
                 requestId = requestId,
+                historyAlreadyRecorded = intent?.getBooleanExtra(OpenDictionaryLookupHistoryRecordedExtra, false) == true,
+                statisticsAlreadyRecorded = intent?.getBooleanExtra(OpenDictionaryLookupStatisticsRecordedExtra, false) == true,
             )
     }
 }
 
-internal fun Context.openDictionaryLookup(query: String): Boolean {
+internal fun Context.openDictionaryLookup(
+    query: String,
+    historyAlreadyRecorded: Boolean = false,
+    statisticsAlreadyRecorded: Boolean = false,
+): Boolean {
     val text = query.trim().takeIf(String::isNotEmpty) ?: return false
     startActivity(
         Intent(this, MainActivity::class.java).apply {
             action = OpenDictionaryLookupAction
             putExtra(OpenDictionaryLookupTextExtra, text)
+            putExtra(OpenDictionaryLookupHistoryRecordedExtra, historyAlreadyRecorded)
+            putExtra(OpenDictionaryLookupStatisticsRecordedExtra, statisticsAlreadyRecorded)
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP)
             addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP)

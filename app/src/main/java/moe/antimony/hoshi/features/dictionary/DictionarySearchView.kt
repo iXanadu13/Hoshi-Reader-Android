@@ -362,12 +362,17 @@ internal fun DictionarySearchView(
             suppressAutomaticFocus = false
         }
     }
-    LaunchedEffect(pendingLookupRequest?.requestId) {
+    LaunchedEffect(pendingLookupRequest?.requestId, isActive) {
+        if (!isActive) return@LaunchedEffect
         val request = pendingLookupRequest ?: return@LaunchedEffect
         childHistories = emptyMap()
         rootIframeAtTop = true
         pullDistancePx = 0f
-        searchViewModel.applyExternalLookup(request.query)
+        searchViewModel.applyExternalLookup(
+            query = request.query,
+            historyAlreadyRecorded = request.historyAlreadyRecorded,
+            statisticsAlreadyRecorded = request.statisticsAlreadyRecorded,
+        )
         when (dictionaryExternalLookupFocus(request.query)) {
             DictionaryExternalLookupFocus.Request -> {
                 suppressAutomaticFocus = false

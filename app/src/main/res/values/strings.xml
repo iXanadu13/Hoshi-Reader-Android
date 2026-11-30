@@ -346,6 +346,8 @@
     <string name="reader_behavior_keep_screen_on">Keep Screen On</string>
     <string name="reader_behavior_lock_current_orientation">Lock Current Orientation</string>
     <string name="reader_behavior_open_last_read_book_on_launch">Open Last Read Book on Launch</string>
+    <string name="reader_popup_lookup_minimum_visible">Effective dwell time</string>
+    <string name="reader_popup_lookup_seconds_format">%1$ss</string>
     <string name="reader_behavior_auto_check_updates">Automatically Check for Updates</string>
     <string name="reader_statistics_pause">Pause statistics</string>
     <string name="reader_statistics_start">Start statistics</string>
@@ -393,6 +395,9 @@
     <string name="reader_statistics_reading_time">Reading Time:</string>
     <string name="reader_statistics_autostart_on_book_open">Start on Book Open</string>
     <string name="reader_statistics_autostart_on_page_turn">Start on Page Turn</string>
+    <string name="reader_statistics_include_reader_popup_lookups">Count effective reader popup lookups in lookup statistics</string>
+    <string name="reader_statistics_include_reader_popup_lookup_duration">Count effective reader popup lookup dwell time in lookup statistics</string>
+    <string name="reader_statistics_record_reader_popup_lookups_in_history">Add effective reader popup lookups to lookup history</string>
     <string name="reader_statistics_reset_time">Reset Time</string>
     <string name="reader_statistics_sync_behaviour">Sync Behaviour</string>
     <string name="reader_statistics_sync_behaviour_hint">Determines whether statistics are merged entry by entry or replaced completely during sync.</string>

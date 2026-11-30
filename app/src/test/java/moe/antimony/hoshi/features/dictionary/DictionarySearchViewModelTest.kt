@@ -18,6 +18,8 @@ import kotlinx.coroutines.test.runTest
 import moe.antimony.hoshi.features.audio.AudioSettings
 import moe.antimony.hoshi.features.reader.ReaderSelectionData
 import moe.antimony.hoshi.features.reader.ReaderSelectionRect
+import moe.antimony.hoshi.features.statistics.LookupStatisticsDay
+import moe.antimony.hoshi.features.statistics.LookupStatisticsRepository
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -619,6 +621,66 @@ class DictionarySearchViewModelTest {
         assertFalse(viewModel.uiState.value.hasLookupContent)
     }
 
+    @Test
+    fun externalLookupSkipsOnlyThePopupRecordingCategoryAlreadyCounted() {
+        val history = RecordingDictionaryLookupHistory()
+        val sessions = mutableListOf<Int>()
+        val statistics = object : LookupStatisticsRepository {
+            override val changes = MutableStateFlow(0)
+            override fun recordSession(startedAt: Long, endedAt: Long, lookupCount: Int) {
+                sessions += lookupCount
+            }
+            override suspend fun load(): List<LookupStatisticsDay> = emptyList()
+        }
+        val viewModel = DictionarySearchViewModel(
+            repository = FakeDictionarySearchRepository(lookupResults = listOf(lookupResult("猫"))),
+            history = history,
+            coroutineScope = CoroutineScope(Dispatchers.Unconfined),
+            ioDispatcher = Dispatchers.Unconfined,
+            lookupStatistics = statistics,
+        )
+
+        viewModel.setStatisticsPageActive(true)
+        viewModel.applyExternalLookup(
+            query = "猫",
+            historyAlreadyRecorded = true,
+            statisticsAlreadyRecorded = false,
+        )
+        viewModel.applyExternalLookup(
+            query = "犬",
+            historyAlreadyRecorded = false,
+            statisticsAlreadyRecorded = true,
+        )
+        viewModel.setStatisticsPageActive(false)
+
+        assertEquals(listOf("犬"), history.recorded)
+        assertEquals(listOf(1), sessions)
+    }
+
+    @Test
+    fun externalLookupCountsBeforeStatisticsPageActivation() {
+        val sessions = mutableListOf<Int>()
+        val statistics = object : LookupStatisticsRepository {
+            override val changes = MutableStateFlow(0)
+            override fun recordSession(startedAt: Long, endedAt: Long, lookupCount: Int) {
+                sessions += lookupCount
+            }
+            override suspend fun load(): List<LookupStatisticsDay> = emptyList()
+        }
+        val viewModel = DictionarySearchViewModel(
+            repository = FakeDictionarySearchRepository(lookupResults = listOf(lookupResult("猫"))),
+            history = RecordingDictionaryLookupHistory(),
+            coroutineScope = CoroutineScope(Dispatchers.Unconfined),
+            ioDispatcher = Dispatchers.Unconfined,
+            lookupStatistics = statistics,
+        )
+
+        viewModel.applyExternalLookup("猫")
+        viewModel.setStatisticsPageActive(false)
+
+        assertEquals(listOf(1), sessions)
+    }
+
     private fun history(scope: CoroutineScope = CoroutineScope(Dispatchers.Unconfined)) =
         DictionaryLookupHistoryRepository(HistoryMemoryStore(), scope, Dispatchers.Unconfined)
 
@@ -664,6 +726,20 @@ class DictionarySearchViewModelTest {
         ),
         traceCandidates = emptyArray(),
     )
+}
+
+private class RecordingDictionaryLookupHistory : DictionaryLookupHistory {
+    val recorded = mutableListOf<String>()
+    override val state = MutableStateFlow(DictionaryLookupHistoryState(isLoaded = true))
+
+    override fun record(text: String) {
+        recorded += text.trim()
+    }
+
+    override fun delete(text: String) = Unit
+    override fun clear() = Unit
+    override fun retryLoad() = Unit
+    override fun dismissOperationError() = Unit
 }
 
 private class FakeDictionarySearchRepository(

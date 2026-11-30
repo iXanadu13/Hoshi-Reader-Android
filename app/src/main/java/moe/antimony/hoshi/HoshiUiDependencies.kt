@@ -14,6 +14,8 @@ import moe.antimony.hoshi.features.audio.LocalAudioRepository
 import moe.antimony.hoshi.features.audio.WordAudioCache
 import moe.antimony.hoshi.features.backup.HoshiBackupRepository
 import moe.antimony.hoshi.features.dictionary.DictionarySettingsRepository
+import moe.antimony.hoshi.features.dictionary.DictionaryLookupHistory
+import moe.antimony.hoshi.features.statistics.LookupStatisticsRepository
 import moe.antimony.hoshi.features.reader.ReaderPageCountRepository
 import moe.antimony.hoshi.features.reader.ReaderFontManager
 import moe.antimony.hoshi.features.reader.ReaderSettingsRepository
@@ -42,6 +44,8 @@ internal class HoshiUiDependencies @Inject constructor(
     private val dictionaryRepositoryProvider: Lazy<DictionaryRepository>,
     private val readerSettingsRepositoryProvider: Lazy<ReaderSettingsRepository>,
     private val dictionarySettingsRepositoryProvider: Lazy<DictionarySettingsRepository>,
+    private val dictionaryLookupHistoryProvider: Lazy<DictionaryLookupHistory>,
+    private val lookupStatisticsRepositoryProvider: Lazy<LookupStatisticsRepository>,
     private val audioRequestHandlerProvider: Lazy<AudioRequestHandler>,
     private val audioSettingsRepositoryProvider: Lazy<AudioSettingsRepository>,
     private val sasayakiSettingsRepositoryProvider: Lazy<SasayakiSettingsRepository>,
@@ -74,6 +78,8 @@ internal class HoshiUiDependencies @Inject constructor(
     val dictionaryRepository: DictionaryRepository get() = dictionaryRepositoryProvider.get()
     val readerSettingsRepository: ReaderSettingsRepository get() = readerSettingsRepositoryProvider.get()
     val dictionarySettingsRepository: DictionarySettingsRepository get() = dictionarySettingsRepositoryProvider.get()
+    val dictionaryLookupHistory: DictionaryLookupHistory get() = dictionaryLookupHistoryProvider.get()
+    val lookupStatisticsRepository: LookupStatisticsRepository get() = lookupStatisticsRepositoryProvider.get()
     val audioRequestHandler: AudioRequestHandler get() = audioRequestHandlerProvider.get()
     val audioSettingsRepository: AudioSettingsRepository get() = audioSettingsRepositoryProvider.get()
     val sasayakiSettingsRepository: SasayakiSettingsRepository get() = sasayakiSettingsRepositoryProvider.get()

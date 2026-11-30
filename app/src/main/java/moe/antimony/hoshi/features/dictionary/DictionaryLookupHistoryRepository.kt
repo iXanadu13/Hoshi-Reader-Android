@@ -46,7 +46,7 @@ internal interface DictionaryLookupHistory {
     fun dismissOperationError()
 }
 
-/** Original submissions only. Reader and popup navigation must never write to this owner. */
+/** Owns original submissions; Reader popup writes are opt-in and popup navigation is not a new submission. */
 internal class DictionaryLookupHistoryRepository(
     private val dataStore: DataStore<Preferences>,
     applicationScope: CoroutineScope,

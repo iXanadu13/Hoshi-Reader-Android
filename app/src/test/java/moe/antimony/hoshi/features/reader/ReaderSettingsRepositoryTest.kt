@@ -172,6 +172,10 @@ class ReaderSettingsRepositoryTest {
             assertTrue(settings.statisticsSyncEnabled)
             assertFalse(settings.statisticsAutostartOnBookOpen)
             assertFalse(settings.statisticsAutostartOnPageTurn)
+            assertEquals(ReaderPopupLookupMinimumVisibleDefaultSeconds, settings.readerPopupLookupMinimumVisibleSeconds)
+            assertFalse(settings.statisticsIncludeReaderPopupLookups)
+            assertFalse(settings.statisticsIncludeReaderPopupLookupDuration)
+            assertFalse(settings.recordReaderPopupLookupsInHistory)
             assertFalse(settings.showStatisticsToggle)
             assertFalse(settings.showReadingSpeed)
             assertFalse(settings.showReadingTime)
@@ -350,6 +354,7 @@ class ReaderSettingsRepositoryTest {
             assertFalse(settings.statisticsAutostartOnBookOpen)
             assertFalse(settings.statisticsAutostartOnPageTurn)
             assertEquals(0, settings.statisticsResetMinutes)
+            assertEquals(ReaderPopupLookupMinimumVisibleDefaultSeconds, settings.readerPopupLookupMinimumVisibleSeconds)
             assertFalse(settings.showStatisticsToggle)
             assertFalse(settings.showReadingSpeed)
             assertFalse(settings.showReadingTime)
@@ -484,6 +489,8 @@ class ReaderSettingsRepositoryTest {
                 bottomSafeAreaDp = 100,
                 lineHeight = 1.9,
                 paragraphSpacing = 2.2,
+                readerPopupLookupMinimumVisibleSeconds = 4.5f,
+                statisticsIncludeReaderPopupLookupDuration = true,
                 popupSwipeThreshold = 120,
                 volumeKeysTurnPages = true,
                 volumeKeysNavigatePopupTerms = true,
@@ -514,6 +521,8 @@ class ReaderSettingsRepositoryTest {
             assertEquals(72, migrated.bottomSafeAreaDp)
             assertEquals(1.9, migrated.lineHeight, 0.000001)
             assertEquals(2.2, migrated.paragraphSpacing, 0.000001)
+            assertEquals(4.5f, migrated.readerPopupLookupMinimumVisibleSeconds, 0f)
+            assertTrue(migrated.statisticsIncludeReaderPopupLookupDuration)
             assertEquals(60, migrated.popupSwipeThreshold)
             assertTrue(migrated.volumeKeysTurnPages)
             assertTrue(migrated.volumeKeysNavigatePopupTerms)
@@ -560,6 +569,10 @@ class ReaderSettingsRepositoryTest {
                     blurImages = true,
                     statisticsAutostartOnBookOpen = true,
                     statisticsAutostartOnPageTurn = true,
+                    readerPopupLookupMinimumVisibleSeconds = 4.5f,
+                    statisticsIncludeReaderPopupLookups = true,
+                    statisticsIncludeReaderPopupLookupDuration = true,
+                    recordReaderPopupLookupsInHistory = true,
                     showStatisticsToggle = true,
                     showReadingSpeed = true,
                     showReadingTime = true,
@@ -626,6 +639,10 @@ class ReaderSettingsRepositoryTest {
             assertTrue(saved.blurImages)
             assertTrue(saved.statisticsAutostartOnBookOpen)
             assertTrue(saved.statisticsAutostartOnPageTurn)
+            assertEquals(4.5f, saved.readerPopupLookupMinimumVisibleSeconds, 0f)
+            assertTrue(saved.statisticsIncludeReaderPopupLookups)
+            assertTrue(saved.statisticsIncludeReaderPopupLookupDuration)
+            assertTrue(saved.recordReaderPopupLookupsInHistory)
             assertTrue(saved.showStatisticsToggle)
             assertTrue(saved.showReadingSpeed)
             assertTrue(saved.showReadingTime)

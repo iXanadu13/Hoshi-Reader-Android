@@ -131,6 +131,10 @@ class ReaderSettingsTest {
         assertFalse(settings.blurImages)
         assertFalse(settings.statisticsAutostartOnBookOpen)
         assertFalse(settings.statisticsAutostartOnPageTurn)
+        assertEquals(ReaderPopupLookupMinimumVisibleDefaultSeconds, settings.readerPopupLookupMinimumVisibleSeconds)
+        assertFalse(settings.statisticsIncludeReaderPopupLookups)
+        assertFalse(settings.statisticsIncludeReaderPopupLookupDuration)
+        assertFalse(settings.recordReaderPopupLookupsInHistory)
         assertFalse(settings.showStatisticsToggle)
         assertFalse(settings.showReadingSpeed)
         assertFalse(settings.showReadingTime)
@@ -159,6 +163,19 @@ class ReaderSettingsTest {
         assertEquals(0, 0.coerceReaderPageSwipeThresholdPx())
         assertEquals(72, 72.coerceReaderPageSwipeThresholdPx())
         assertEquals(360, 500.coerceReaderPageSwipeThresholdPx())
+    }
+
+    @Test
+    fun popupLookupMinimumVisibleSecondsUseHalfSecondRangeAndMillis() {
+        assertEquals(0f, normalizeReaderPopupLookupMinimumVisibleSeconds(-1f), 0f)
+        assertEquals(0f, normalizeReaderPopupLookupMinimumVisibleSeconds(0f), 0f)
+        assertEquals(0.5f, normalizeReaderPopupLookupMinimumVisibleSeconds(0.5f), 0f)
+        assertEquals(2f, normalizeReaderPopupLookupMinimumVisibleSeconds(2.24f), 0f)
+        assertEquals(5f, normalizeReaderPopupLookupMinimumVisibleSeconds(5.25f), 0f)
+        assertEquals(0L, readerPopupLookupMinimumVisibleMillis(0f))
+        assertEquals(500L, readerPopupLookupMinimumVisibleMillis(0.5f))
+        assertEquals(4_500L, readerPopupLookupMinimumVisibleMillis(4.5f))
+        assertEquals(5_000L, readerPopupLookupMinimumVisibleMillis(5f))
     }
 
     @Test

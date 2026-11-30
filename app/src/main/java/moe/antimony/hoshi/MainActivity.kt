@@ -57,7 +57,12 @@ class MainActivity : AppCompatActivity() {
             pendingSasayakiReaderBookId = savedInstanceState.getString("pendingSasayakiReaderBookId")
             dictionaryLookupRequestId = savedInstanceState.getLong("dictionaryLookupRequestId")
             pendingDictionaryLookupRequest = savedInstanceState.getString("pendingDictionaryLookupQuery")?.let {
-                PendingDictionaryLookupRequest(query = it, requestId = dictionaryLookupRequestId)
+                PendingDictionaryLookupRequest(
+                    query = it,
+                    requestId = dictionaryLookupRequestId,
+                    historyAlreadyRecorded = savedInstanceState.getBoolean("pendingDictionaryLookupHistoryRecorded"),
+                    statisticsAlreadyRecorded = savedInstanceState.getBoolean("pendingDictionaryLookupStatisticsRecorded"),
+                )
             }
         }
         enableEdgeToEdge()
@@ -116,6 +121,14 @@ class MainActivity : AppCompatActivity() {
         outState.putString("pendingSasayakiReaderBookId", pendingSasayakiReaderBookId)
         outState.putLong("dictionaryLookupRequestId", dictionaryLookupRequestId)
         outState.putString("pendingDictionaryLookupQuery", pendingDictionaryLookupRequest?.query)
+        outState.putBoolean(
+            "pendingDictionaryLookupHistoryRecorded",
+            pendingDictionaryLookupRequest?.historyAlreadyRecorded == true,
+        )
+        outState.putBoolean(
+            "pendingDictionaryLookupStatisticsRecorded",
+            pendingDictionaryLookupRequest?.statisticsAlreadyRecorded == true,
+        )
     }
 
     @SuppressLint("RestrictedApi")

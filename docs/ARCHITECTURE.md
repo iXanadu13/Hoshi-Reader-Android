@@ -33,7 +33,7 @@ Names without an extension are searchable types, not necessarily filenames.
 | Dictionary import/query | `dictionary/DictionaryRepository.kt`, `dictionary/DictionaryNativeBridge.kt`, `dictionary/DictionaryLookupQueryService.kt` | Native session and repository boundary; algorithms live in the bridge submodule |
 | Dictionary UI, updates | `features/dictionary/`, `DictionaryMutationCoordinator` | Retained search session, profile configuration and serialized mutations |
 | Lookup submission history | `features/dictionary/DictionaryLookupHistoryRepository.kt` | Global persistent original submissions from Dictionary and external lookup entry points |
-| Lookup statistics | `features/statistics/LookupStatisticsStore.kt`, `features/statistics/LookupStatisticsRepository.kt`, `features/dictionary/DictionaryLookupStatisticsTracker.kt` | Global JSON lookup sessions, local lookup counts, and foreground Dictionary-page dwell time for the Statistics dashboard |
+| Lookup statistics | `features/statistics/LookupStatisticsStore.kt`, `features/statistics/LookupStatisticsRepository.kt`, `features/dictionary/DictionaryLookupStatisticsTracker.kt` | Global JSON lookup sessions, local lookup counts, and foreground Dictionary-page dwell time for the Statistics dashboard; Reader popup lookup inclusion is opt-in |
 | Word audio | `features/audio/LocalAudioRepository.kt`, `LocalAudioSettingsViewModel.kt`, `LocalAudioNativeDatabase.kt`, `features/audio/RemoteWordAudioRepository.kt`, `AudioRequestHandler` | Copy/link binding, reusable read-only SQLite session and ordered candidates shared by playback and Anki |
 | Anki cards and media | `features/anki/AnkiRepository.kt`, `features/anki/AnkiBackend.kt` | Backend selection, formats, duplicate checks and export |
 | Hoshi/TTU Drive sync | `features/sync/GoogleDriveSyncManager.kt`, `features/sync/GoogleDriveSyncHandler.kt`, `features/sync/GoogleDriveFileTransfer.kt`, `features/sync/TtuSyncManager.kt`, `SyncStorage` | Provider protocols, state merge and background synchronization |
@@ -632,18 +632,30 @@ and copying an asset snapshot creates independent template caches.
   `DictionaryLookupQueryService` caches dictionary styles with the committed session
   under the same query lock. Failed rebuilds preserve the previous session and styles.
 - `DictionaryLookupHistoryRepository` separately owns global original-submission
-  history in `dictionary-lookup-history` DataStore. Only explicit Dictionary
-  submissions and fresh external lookup requests write it; Reader lookup, popup
-  selection/redirects and recreation/profile refreshes do not. Application-scoped
-  serialized operations retain the latest 100 exact, trimmed texts and publish
-  only persisted changes. Resetting a search or opening a book preserves this
-  history; only the empty Dictionary page displays it. Storage failures retain
-  confirmed entries and report original diagnostics without blocking lookup.
+  history in `dictionary-lookup-history` DataStore. Explicit Dictionary
+  submissions and fresh external lookup requests write it; Reader popup
+  selections write it only when the Statistics setting is enabled and the popup
+  remains visible for the shared effective dwell duration from 0 to 5 seconds
+  in 0.5-second steps. Popup redirects, navigation after an already-recorded
+  popup, and recreation/profile refreshes do not create a second entry.
+  Application-scoped serialized operations retain the latest 100 exact, trimmed
+  texts and publish only persisted changes. Resetting a search or opening a
+  book preserves this history; only the empty Dictionary page displays it.
+  Storage failures retain confirmed entries and report original diagnostics
+  without blocking lookup.
 - `DictionaryLookupStatisticsTracker` counts nonblank submissions made through
-  the active Dictionary page and records only its foreground, active-tab dwell
-  intervals. `LookupStatisticsRepository` persists those intervals separately
-  from de-duplicated history and groups them by the configured statistics day
-  when Statistics loads; Reader and popup lookups do not contribute.
+  the active Dictionary page. A Reader popup search-button request counts as
+  the Dictionary submission unless the popup already recorded that count,
+  including when the request arrives before the page tracker is activated; it
+  records only the page's foreground, active-tab dwell intervals.
+  `LookupStatisticsRepository` persists those intervals separately from
+  de-duplicated history and groups them by the configured statistics day when
+  Statistics loads. Reader popup lookups can independently contribute one
+  count and/or effective dwell time: dwell starts after the shared effective
+  duration and ends when the popup closes, opens Dictionary, or refreshes to a
+  different query. Opening that lookup in Dictionary skips only the already-
+  recorded count; Dictionary-page timing continues through the existing
+  tracker.
 
 ## Integration boundaries
 

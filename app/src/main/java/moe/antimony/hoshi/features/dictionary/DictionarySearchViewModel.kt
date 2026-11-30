@@ -168,12 +168,20 @@ internal class DictionarySearchViewModel : ViewModel {
         }
     }
 
-    fun applyExternalLookup(query: String) {
+    fun applyExternalLookup(
+        query: String,
+        historyAlreadyRecorded: Boolean = false,
+        statisticsAlreadyRecorded: Boolean = false,
+    ) {
         if (query.isBlank()) {
             resetSearch()
         } else {
             updateQuery(query)
-            runLookup()
+            if (!statisticsAlreadyRecorded) statisticsTracker.recordExternalLookup()
+            runLookup(
+                historyAlreadyRecorded = historyAlreadyRecorded,
+                statisticsAlreadyRecorded = true,
+            )
         }
     }
 
@@ -208,10 +216,13 @@ internal class DictionarySearchViewModel : ViewModel {
         }
     }
 
-    fun runLookup() {
+    fun runLookup(
+        historyAlreadyRecorded: Boolean = false,
+        statisticsAlreadyRecorded: Boolean = false,
+    ) {
         val query = _uiState.value.query
-        history.record(query)
-        if (query.isNotBlank()) statisticsTracker.recordLookup()
+        if (!historyAlreadyRecorded) history.record(query)
+        if (query.isNotBlank() && !statisticsAlreadyRecorded) statisticsTracker.recordLookup()
         val dictionarySettings = _uiState.value.dictionarySettings.normalized()
         val requestVersion = ++lookupVersion
         scope.launch {

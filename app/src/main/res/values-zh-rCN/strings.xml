@@ -344,6 +344,8 @@
     <string name="reader_behavior_keep_screen_on">保持屏幕常亮</string>
     <string name="reader_behavior_lock_current_orientation">锁定当前屏幕方向</string>
     <string name="reader_behavior_open_last_read_book_on_launch">启动时打开最近阅读</string>
+    <string name="reader_popup_lookup_minimum_visible">有效停留时长</string>
+    <string name="reader_popup_lookup_seconds_format">%1$s 秒</string>
     <string name="reader_behavior_auto_check_updates">自动检查更新</string>
     <string name="reader_statistics_pause">暂停统计</string>
     <string name="reader_statistics_start">开始统计</string>
@@ -391,6 +393,9 @@
     <string name="reader_statistics_reading_time">阅读时间：</string>
     <string name="reader_statistics_autostart_on_book_open">打开书籍时自动开始</string>
     <string name="reader_statistics_autostart_on_page_turn">翻页时自动开始</string>
+    <string name="reader_statistics_include_reader_popup_lookups">计入有效浮窗查词次数</string>
+    <string name="reader_statistics_include_reader_popup_lookup_duration">计入有效浮窗查词时长</string>
+    <string name="reader_statistics_record_reader_popup_lookups_in_history">有效浮窗查词加入查词历史</string>
     <string name="reader_statistics_reset_time">重置时间</string>
     <string name="reader_statistics_sync_behaviour">同步行为</string>
     <string name="reader_statistics_sync_behaviour_hint">决定同步时统计数据是逐条合并，还是完全替换。</string>

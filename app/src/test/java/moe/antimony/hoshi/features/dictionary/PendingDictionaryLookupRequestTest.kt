@@ -35,6 +35,20 @@ class PendingDictionaryLookupRequestTest {
     }
 
     @Test
+    fun preservesIndependentPopupRecordingFlags() {
+        val request = PendingDictionaryLookupRequest.from(
+            action = "moe.antimony.hoshi.action.OPEN_DICTIONARY_LOOKUP",
+            query = "猫",
+            requestId = 7L,
+            historyAlreadyRecorded = true,
+            statisticsAlreadyRecorded = false,
+        )
+
+        assertEquals(true, request?.historyAlreadyRecorded)
+        assertEquals(false, request?.statisticsAlreadyRecorded)
+    }
+
+    @Test
     fun wrongActionDoesNotCreatePendingLookup() {
         assertNull(
             PendingDictionaryLookupRequest.from(

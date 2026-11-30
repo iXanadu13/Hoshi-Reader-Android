@@ -25,6 +25,11 @@ internal class DictionaryLookupStatisticsTracker(
         if (startedAt != null) lookupCount += 1
     }
 
+    fun recordExternalLookup() {
+        if (startedAt == null) setActive(true)
+        lookupCount += 1
+    }
+
     fun stop() {
         val start = startedAt ?: return
         repository.recordSession(start, maxOf(start, now()), lookupCount)
