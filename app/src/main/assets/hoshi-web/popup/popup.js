@@ -1997,6 +1997,31 @@ function createButtonSlot(kind, entryIndex, enabled = true, formatId = null, for
     return slot;
 }
 
+function appendHeaderButtonsToggle(container) {
+    const toggle = el('button', { className: 'button-slot header-buttons-toggle' });
+    toggle.type = 'button';
+    toggle.appendChild(el('span', { className: 'button-slot-icon' }));
+
+    const setCollapsed = collapsed => {
+        for (const child of container.children) {
+            if (child === toggle) continue;
+            child.hidden = collapsed;
+            child.style.display = collapsed ? 'none' : '';
+        }
+        toggle.setAttribute('aria-expanded', String(!collapsed));
+        toggle.setAttribute('aria-label', collapsed ? 'Show action buttons' : 'Hide action buttons');
+        toggle.style.setProperty('--button-icon-url', `url("https://appassets.androidplatform.net/popup/icons/${collapsed ? 'arrow_back' : 'arrow_forward'}.svg")`);
+    };
+
+    toggle.addEventListener('click', event => {
+        event.preventDefault();
+        event.stopPropagation();
+        setCollapsed(toggle.getAttribute('aria-expanded') === 'true');
+    });
+    container.appendChild(toggle);
+    setCollapsed(false);
+}
+
 function getButtonSlot(kind, entryIndex, formatId = null) {
     const formatSelector = formatId ? `[data-format-id="${formatId}"]` : '';
     return document.querySelector(`.button-slot[data-kind="${kind}"][data-entry-index="${entryIndex}"]${formatSelector}`);
@@ -2250,6 +2275,10 @@ function createEntryHeader(entry, idx) {
 
     if (window.audioSources?.length) {
         buttonsContainer.appendChild(createButtonSlot('audio', idx));
+    }
+
+    if (buttonsContainer.children.length) {
+        appendHeaderButtonsToggle(buttonsContainer);
     }
 
     header.appendChild(buttonsContainer);

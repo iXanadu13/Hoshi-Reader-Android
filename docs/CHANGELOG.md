@@ -19,6 +19,7 @@ Release notes before v1.3.0 are in [CHANGELOG_ARCHIVE.md](CHANGELOG_ARCHIVE.md).
 
 ### Fixed
 
+- Add an in-popup control to collapse lookup action buttons so narrow popups do not cover the word.
 - Return to dictionary search history when clearing the query or pressing Back after a lookup.
 - Return from Kanji lookup to the previous dictionary result and restore its scroll position.
 - Cache word audio by word for faster replay, with configurable retention, source refresh, and cache clearing controls.

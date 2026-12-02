@@ -112,6 +112,10 @@ body {
     gap: 6px;
 }
 
+.header-buttons-toggle {
+    flex-shrink: 0;
+}
+
 .button-slot {
     display: inline-block;
     width: 28px;

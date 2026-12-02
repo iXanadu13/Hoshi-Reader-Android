@@ -847,6 +847,40 @@ test('popup adds a dictionary button for the selected lookup text', () => {
     assert.deepEqual(setup.openDictionaryMessages, ['食べる']);
 });
 
+test('popup toggles header action buttons while keeping the toggle available', () => {
+    const setup = popupContext();
+    setup.context.window.popupLookupText = '食べる';
+    setup.context.window.audioSources = ['audio://{term}'];
+
+    const header = setup.context.createEntryHeader({ expression: '猫', reading: '猫' }, 0);
+    const buttons = header.children.find((child) => child.className === 'header-buttons');
+    const toggle = buttons.children.find((button) => button.className.includes('header-buttons-toggle'));
+    const dictionaryButton = buttons.children.find((button) => button.dataset.kind === 'dictionary');
+
+    assert.equal(toggle.getAttribute('aria-expanded'), 'true');
+    assert.equal(toggle.getAttribute('aria-label'), 'Hide action buttons');
+    assert.equal(dictionaryButton.hidden, false);
+    assert.match(toggle.style.properties.get('--button-icon-url'), /arrow_forward\.svg/);
+
+    toggle.dispatch('click', { preventDefault() {}, stopPropagation() {} });
+    assert.equal(toggle.getAttribute('aria-expanded'), 'false');
+    assert.equal(toggle.getAttribute('aria-label'), 'Show action buttons');
+    assert.equal(dictionaryButton.hidden, true);
+    assert.match(toggle.style.properties.get('--button-icon-url'), /arrow_back\.svg/);
+
+    toggle.dispatch('click', { preventDefault() {}, stopPropagation() {} });
+    assert.equal(toggle.getAttribute('aria-expanded'), 'true');
+    assert.equal(dictionaryButton.hidden, false);
+});
+
+test('popup does not add a header action toggle without actions', () => {
+    const { context } = popupContext();
+    const header = context.createEntryHeader({ expression: '猫', reading: '猫' }, 0);
+    const buttons = header.children.find((child) => child.className === 'header-buttons');
+
+    assert.equal(buttons.children.length, 0);
+});
+
 test('popup renders ordered format buttons with independent icon and disabled state', () => {
     const { context } = popupContext();
     context.window.ankiBackendAvailable = true;
@@ -903,7 +937,7 @@ test('popup places Anki formats before audio and keeps each notes action with it
 
     assert.deepEqual(
         buttons.children.map((child) => child.dataset.formatId || child.dataset.kind),
-        ['word', 'sentence', 'audio'],
+        ['word', 'sentence', 'audio', undefined],
     );
     const [wordActions, sentenceActions, audioButton] = buttons.children;
     assert.equal(wordActions.className, 'anki-format-actions');
